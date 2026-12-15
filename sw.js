@@ -1,6 +1,6 @@
 /* डीडवाना-कुचामन पोर्टल — सर्विस वर्कर: ऐप-शैल कैश (दूसरी बार से तुरंत खुलना)।
    Google Sheets / Apps Script के अनुरोध कभी कैश नहीं होते — डेटा हमेशा ताज़ा आता है। */
-const CACHE = 'dk-portal-v71';
+const CACHE = 'dk-portal-v77';
 const INDEX = './index.html';
 const PRE = [INDEX, './manifest.webmanifest', './icon-192.png', './icon-512.png'];
 
@@ -23,6 +23,9 @@ self.addEventListener('fetch', e => {
   const req = e.request;
   if (req.method !== 'GET') return;
   const url = new URL(req.url);
+
+  // इकाई-लॉगिन की खाता-सूची कभी कैश से नहीं — हर बार नेटवर्क से ताज़ा (पासवर्ड बदलते ही लागू हो)
+  if (url.pathname.endsWith('/accounts.json')) return;
 
   // मुख्य पेज (किसी भी ?mon= / ?pgs= पैरामीटर सहित): कैश से तुरंत, पीछे से ताज़ा करें
   if (req.mode === 'navigate' && url.origin === location.origin) {
