@@ -1646,6 +1646,19 @@ table.us-res{border-collapse:separate!important;border-spacing:0;border:1px soli
 .usi-and{background:var(--card)!important}
 
 
+
+/* ===== v79: विस्तृत विश्लेषण पैनल ===== */
+.ud-wrap{margin:10px 0 14px;background:var(--card);border:1px solid var(--line);border-left:5px solid #2F6FED;border-radius:16px;padding:10px 14px;box-shadow:0 4px 14px rgba(15,23,42,.06)}
+.ud-wrap>summary{cursor:pointer;font-size:14px;list-style:none;padding:4px 0}.ud-wrap>summary::-webkit-details-marker{display:none}
+.ud-nar{font-size:13px;line-height:1.75;margin:6px 0 10px;padding:9px 12px;border-radius:12px;background:color-mix(in srgb,#2F6FED 7%,var(--card));border:1px dashed color-mix(in srgb,#2F6FED 35%,var(--line))}
+.ud-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(270px,1fr));gap:12px}
+.ud-p{--ca:#2F6FED;border:1px solid var(--line);border-top:4px solid var(--ca);border-radius:14px;padding:10px 12px;background:var(--card)}
+.ud-pt{font-size:13px;font-weight:800;margin-bottom:6px;color:var(--ink)}
+.ud-r{display:grid;grid-template-columns:minmax(70px,1.1fr) 1.4fr auto;gap:8px;align-items:center;font-size:12px;margin:4px 0}
+.ud-l{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ud-b{height:8px;border-radius:99px;background:color-mix(in srgb,var(--ca) 14%,var(--line));position:relative;overflow:hidden}.ud-b i{position:absolute;left:0;top:0;bottom:0;background:var(--ca);border-radius:99px}
+.ud-n{font-weight:700;white-space:nowrap}.ud-n small{color:var(--soft);font-weight:600}
+.ud-more,.ud-note{font-size:11px;color:var(--soft);margin-top:5px}
 /* ===== v72: विश्लेषण-कार्ड (insight cards) ===== */
 .ins-kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:10px;margin-bottom:12px}
 .ins-kpi{--ca:var(--blue);background:linear-gradient(135deg,color-mix(in srgb,var(--ca) 13%,var(--card)),var(--card));border:1px solid color-mix(in srgb,var(--ca) 30%,var(--line));border-radius:14px;padding:10px 12px;display:flex;flex-direction:column;gap:2px}
@@ -2895,7 +2908,8 @@ html[data-theme="dark"] .us-bar{background:#2C3444}
     <div id="univStartBox"></div>
     <div id="univAnalytics"></div>
 
-    <div id="univSearchResults"></div>
+    <div id="univDetailBox"></div>
+<div id="univSearchResults"></div>
 
     <div class="sh" style="margin:24px 0 10px;"><span class="tag" style="background:linear-gradient(135deg,var(--navy),var(--navy2))">📊 विश्लेषण</span><h2 style="font-size:16px;">पिवट सारणी (Pivot Table) — वर्तमान खोज/फ़िल्टर परिणामों पर आधारित</h2></div>
     <div class="ctx-bar">
@@ -5303,7 +5317,8 @@ function hi2engPs(thanaHi){
   return _HI2ENG_PS_CACHE[thanaHi];
 }
 
-function apradhCstMatches(catKey, cst){
+function apradhCstMatches(catKey, cst, row){
+  if(catKey==='pending' && row && fdcRefusedRow(row)) return false;   // REFUSED FIR पेंडिंग सूची में नहीं
   if(catKey==='bnss') return cst==='173(8) CrPC/193(9) BNSS';
   if(catKey==='reopen') return cst==='REOPEN';
   if(catKey==='pending') return cst==='UNDER INVESTIGATION' || cst==='';   // REFUSED INVESTIGATION पेंडिंग सूची में नहीं
@@ -5323,7 +5338,7 @@ function buildApradhListFromFDC(catKey, thanaHi, cutoffDate){
     const regDt = r[3];
     if(!regDt || regDt>cutoffStr) return;
     const cst = FDC.cst[r[10]];
-    if(!apradhCstMatches(catKey, cst)) return;
+    if(!apradhCstMatches(catKey, cst, r)) return;
     if(catKey==='pending'){
       const days=Math.round((cutoffDate-new Date(regDt))/86400000);
       if(days<=365) return;
@@ -9837,13 +9852,13 @@ function getFirDB(){
 // FIR की "वर्तमान" पेंडेंसी-श्रेणी — सबसे ताज़ा स्रोत FIR Current Status को प्राथमिकता, फिर SAS, फिर Generic
 // लौटाता है: 'ui' | '173193' | 'reopen' | null (निस्तारित)
 function firCurrentCat(e){
-  if(e.fdc) return fdcCatOf(FDC.cst[e.fdc[10]]);
+  if(e.fdc) return fdcCatRow(e.fdc);
   if(e.sas) return sasCatOf(e.sas[9]);
   if(e.gen) return genCatOf(e.gen[5],e.gen);
   return null;
 }
 function firIsRefused(e){
-  if(e.fdc) return isRefusedText(FDC.cst[e.fdc[10]]);
+  if(e.fdc) return fdcRefusedRow(e.fdc);
   if(e.sas) return isRefusedText(e.sas[9]);
   if(e.gen) return e.gen[5]===0 && e.gen[15]===1;
   return false;
@@ -10149,7 +10164,65 @@ function buildUnivPivot(records, rowKey, colKey){
   sortPivotAxis(colSet, colKey, colTotals);
   return {rowSet, colSet, grid, cellRecords, rowTotals, colTotals, grand};
 }
+
+// ===== v79: AI वाक्य-खोज का विस्तृत विश्लेषण (परिणामों से सीधी गणना — AI अनुमान नहीं) =====
+let univDetailOn=false, univDetailData=null;
+function univRenderDetail(){
+  const box=document.getElementById('univDetailBox'); if(!box) return;
+  const R=univResultsFull||[], N=R.length;
+  if(!univDetailOn||!N){ box.innerHTML=''; univDetailData=null; return; }
+  const esc=escHtml, pct=(a,b)=>b?(a/b*100):0, f1=v=>v.toFixed(1);
+  const cnt=fn=>{ const m=new Map(); for(const r of R){ const k=fn(r); if(k==null||k==='') continue; m.set(k,(m.get(k)||0)+1); } return [...m.entries()].sort((a,b)=>b[1]-a[1]||String(a[0]).localeCompare(String(b[0]),'hi')); };
+  const stLbl=r=>r.statusDisplay||STATUS_LABEL_HI[r.statusNorm]||r.status||'अन्य';
+  const st=cnt(stLbl), ps=cnt(r=>r.psHi||r.ps), cir=cnt(r=>r.circle), yr=cnt(r=>r.year).sort((a,b)=>a[0]-b[0]);
+  const dts=R.map(r=>String(r.date||'').slice(0,10)).filter(d=>/^\d{4}-\d{2}-\d{2}$/.test(d)).sort(), dmin=dts[0], dmax=dts[dts.length-1];
+  const fmtD=d=>d?d.slice(8,10)+'-'+d.slice(5,7)+'-'+d.slice(0,4):'';
+  // माह-वार (अधिकतम 24 माह की अवधि हो तभी)
+  let mo=[]; if(dts.length){ const mset=new Map(); for(const d of dts){ const k=d.slice(0,7); mset.set(k,(mset.get(k)||0)+1); } if(mset.size>1&&mset.size<=24) mo=[...mset.entries()].sort((a,b)=>a[0]<b[0]?-1:1).map(([k,v])=>[(MONTH_NAMES_HI[+k.slice(5,7)]||k.slice(5,7))+' '+k.slice(0,4),v]); }
+  // अपराध-श्रेणी (अपराध-समूह) व धारा
+  const grp=OFF_GROUPS.map(g=>{ const s=new Set(g.k); let n=0; for(const r of R){ for(const k of univRecKeys(r)){ if(s.has(k)){ n++; break; } } } return [g.l.split(' (')[0].split(' —')[0].split(' /')[0],n]; }).filter(x=>x[1]>0).sort((a,b)=>b[1]-a[1]);
+  const secM=new Map(); for(const r of R){ for(const k of univRecKeys(r)) secM.set(k,(secM.get(k)||0)+1); }
+  const sec=[...secM.entries()].sort((a,b)=>b[1]-a[1]).map(([k,v])=>['BNS '+k+(BNS_CAT[k]&&BNS_CAT[k][0]?' — '+BNS_CAT[k][0].split('|')[0]:''),v]);
+  // पेंडिंग प्रकरणों की आयु
+  const pend=R.filter(r=>r.statusNorm==='pending'||r.statusNorm==='reopen'), now=Date.now(), B=[['30 दिन तक',0,30],['31–60 दिन',31,60],['61–90 दिन',61,90],['91–180 दिन',91,180],['181–365 दिन',181,365],['1 वर्ष से अधिक',366,1e9]];
+  const age=B.map(b=>[b[0],0]); let ageN=0; for(const r of pend){ const d=Date.parse(String(r.date||'').slice(0,10)); if(isNaN(d)) continue; const days=Math.floor((now-d)/86400000); const i=B.findIndex(b=>days>=b[1]&&days<=b[2]); if(i>-1){ age[i][1]++; ageN++; } }
+  const ioBase=pend.length?pend:R, io=cnt0(ioBase,r=>r.io);
+  function cnt0(arr,fn){ const m=new Map(); for(const r of arr){ const k=String(fn(r)||'').trim(); if(!k) continue; m.set(k,(m.get(k)||0)+1); } return [...m.entries()].sort((a,b)=>b[1]-a[1]); }
+  const src=cnt(r=>r.src), isrc=cnt(r=>r.infoSource);
+  const P=[
+    {t:'🚦 स्थिति-वार',c:'#F59E0B',rows:st,tot:N},
+    {t:'📍 थाना-वार',c:'#16A34A',rows:ps,tot:N,lim:12},
+    {t:'⭕ वृत्त-वार',c:'#0EA5E9',rows:cir,tot:N},
+    {t:'🗓️ वर्ष-वार',c:'#2F6FED',rows:yr,tot:N,keepOrder:1},
+    mo.length?{t:'📅 माह-वार (पंजीकरण)',c:'#0891B2',rows:mo,tot:dts.length,keepOrder:1}:null,
+    {t:'🏷️ अपराध-श्रेणी (अपराध-समूह)',c:'#7C3AED',rows:grp,tot:N,lim:10,note:'एक FIR एक से अधिक श्रेणी में आ सकती है'},
+    {t:'§ धारा-वार (शीर्ष, BNS)',c:'#DB2777',rows:sec,tot:N,lim:10,note:'IPC धाराएँ संबंधित BNS में गिनी गईं'},
+    pend.length?{t:'⏳ पेंडिंग प्रकरणों की आयु',c:'#DC2626',rows:age,tot:ageN||1,keepOrder:1,note:'पंजीकरण-दिनांक से आज तक; पेंडिंग + री-ओपन'}:null,
+    io.length?{t:(pend.length?'👮 IO-वार पेंडिंग (शीर्ष)':'👮 IO-वार (शीर्ष)'),c:'#64748B',rows:io,tot:ioBase.length,lim:8}:null,
+    {t:'🗂️ डेटा-स्रोत / सूचना-स्रोत',c:'#0891B2',rows:src.concat(isrc.map(x=>['सूचना: '+x[0],x[1]])),tot:N,lim:8}
+  ].filter(Boolean).filter(p=>p.rows.length);
+  univDetailData=P.map(p=>({t:p.t,rows:p.rows,tot:p.tot}));
+  // सार-वाक्य
+  const nar=[]; nar.push(`कुल <b>${N.toLocaleString('en-IN')}</b> प्रकरण`+(dmin?` (पंजीकरण ${fmtD(dmin)} से ${fmtD(dmax)})`:'')+`, <b>${ps.length}</b> थानों में।`);
+  if(st.length) nar.push(`सर्वाधिक <b>${esc(String(st[0][0]))}</b> — ${st[0][1].toLocaleString('en-IN')} (${f1(pct(st[0][1],N))}%)`+(st[1]?`, फिर ${esc(String(st[1][0]))} ${st[1][1].toLocaleString('en-IN')}`:'')+'।');
+  if(ps.length>1) nar.push(`थानों में सर्वाधिक <b>${esc(String(ps[0][0]))}</b> (${ps[0][1].toLocaleString('en-IN')}, ${f1(pct(ps[0][1],N))}%)`+`, सबसे कम ${esc(String(ps[ps.length-1][0]))} (${ps[ps.length-1][1].toLocaleString('en-IN')})।`);
+  if(grp.length) nar.push(`प्रमुख श्रेणी: ${grp.slice(0,3).map(g=>esc(g[0])+' ('+g[1]+')').join(', ')}।`);
+  if(pend.length){ const old=age.slice(2).reduce((a,x)=>a+x[1],0), over1y=age[5][1]; nar.push(`पेंडिंग/री-ओपन <b>${pend.length.toLocaleString('en-IN')}</b> (${f1(pct(pend.length,N))}%) — इनमें <b>${old.toLocaleString('en-IN')}</b> 60 दिन से अधिक पुराने, <b>${over1y.toLocaleString('en-IN')}</b> 1 वर्ष से अधिक पुराने।`); }
+  const mkPanel=p=>{ const lim=p.lim||999, show=p.rows.slice(0,lim), rest=p.rows.slice(lim), mx=Math.max(1,...show.map(x=>x[1]));
+    let h=`<div class="ud-p" style="--ca:${p.c}"><div class="ud-pt">${p.t}</div>`;
+    show.forEach(x=>{ h+=`<div class="ud-r"><span class="ud-l" title="${esc(String(x[0]))}">${esc(String(x[0]))}</span><span class="ud-b"><i style="width:${Math.max(2,x[1]/mx*100)}%"></i></span><span class="ud-n">${x[1].toLocaleString('en-IN')} <small>${f1(pct(x[1],p.tot))}%</small></span></div>`; });
+    if(rest.length) h+=`<div class="ud-more">… व ${rest.length} अन्य (${rest.reduce((a,x)=>a+x[1],0).toLocaleString('en-IN')})</div>`;
+    if(p.note) h+=`<div class="ud-note">${p.note}</div>`;
+    return h+'</div>'; };
+  box.innerHTML=`<details open class="ud-wrap"><summary><b>📊 विस्तृत विश्लेषण</b> <small>— ${N.toLocaleString('en-IN')} प्रकरण</small></summary><div class="ud-nar">${nar.join(' ')}</div><div class="ud-grid">${P.map(mkPanel).join('')}</div><div class="pcard-actions" style="margin-top:10px"><button class="btn-ghost sm" onclick="univDetailCsv()">⬇️ विश्लेषण CSV</button><button class="btn-ghost sm" onclick="univDetailOn=false;univRenderDetail()">✖ बंद करें</button></div></details>`;
+}
+function univDetailCsv(){
+  if(!univDetailData){ toast('पहले AI खोज चलाएँ'); return; }
+  let csv='\uFEFFविश्लेषण,विवरण,संख्या,प्रतिशत\r\n'; univDetailData.forEach(p=>{ p.rows.forEach(x=>{ csv+=[p.t,x[0],x[1],(p.tot?(x[1]/p.tot*100).toFixed(2):'')].map(v=>'"'+String(v).replace(/"/g,'""')+'"').join(',')+'\r\n'; }); });
+  const a=document.createElement('a'); a.href=URL.createObjectURL(new Blob([csv],{type:'text/csv;charset=utf-8'})); a.download='vistrit-vishleshan.csv'; document.body.appendChild(a); a.click(); setTimeout(()=>{ URL.revokeObjectURL(a.href); a.remove(); },500);
+}
 function renderUnivPivot(){
+  try{ univRenderDetail(); }catch(e){ console.error(e); }
   const box = document.getElementById('univPivotBox');
   const baseCountEl = document.getElementById('univPivotBaseCount');
   if(!box) return;
@@ -10345,6 +10418,7 @@ function debouncedUnivSearch(){
 }
 function onUnivSearchFocus(){ buildUnivSuggestions(); }   // फ़ोकस पर केवल सुझाव दिखें — चुना हुआ फ़ील्ड-स्कोप व परिणाम न बदलें
 function onUnivSearchInput(){
+  univDetailOn=false;
   univActiveScope = null; // टाइप करते समय पुराना जबरन-स्कोप हटाएं
   clearTimeout(window._univSugT); window._univSugT=setTimeout(()=>buildUnivSuggestions(),(SEARCH_IDX&&SEARCH_IDX.length>25000)?220:90);   // तेज़ टाइपिंग में हर अक्षर पर भारी गणना नहीं
   debouncedUnivSearch();
@@ -11382,6 +11456,7 @@ async function univAiSearch(q){
   if(tok!==window._univAiTok) return;
   if(!plan){ plan=loc; if(!plan){ toast('वाक्य समझ नहीं आया — दोबारा लिखें'); return; } if(failed) plan.explain+=' (AI अभी उपलब्ध नहीं: '+failed+' — स्थानीय स्मार्ट-खोज चली)'; }
   window._univLastPlan=JSON.parse(JSON.stringify(plan)); window._univLastSrc=src;
+  univDetailOn=true;   // वाक्य-खोज के साथ विस्तृत विश्लेषण
   univApplyPlan(plan,src);
 }
 function univAiHint(){
@@ -11393,7 +11468,7 @@ function univAiHint(){
 const _bus2=buildUnivSuggestions; buildUnivSuggestions=function(){ _bus2(); try{ univAiHint(); }catch(e){} };
 const _rsc2=renderUnivStatusChips;
 renderUnivStatusChips=function(){ _rsc2(); const el=document.getElementById('univStatusChips'); if(el&&univAiNote) el.insertAdjacentHTML('afterbegin',univAiNote+' '); const s=document.getElementById('univAiState'); if(s) s.textContent=univAiOn()?'AI चालू':'AI बंद'; };
-const _caf2=clearAllUnivFilters; clearAllUnivFilters=function(){ univAiNote=''; univIoQ=''; univFirQ=null; window._univLastPlan=null; _caf2(); };
+const _caf2=clearAllUnivFilters; clearAllUnivFilters=function(){ univDetailOn=false; univAiNote=''; univIoQ=''; univFirQ=null; window._univLastPlan=null; _caf2(); };
 
 /* ===== v63 — सटीक अपराध-मिलान (केवल हत्या…), एक साथ कई धाराएँ (AND), धारा-आधार (FIR दर्ज/BASE), CCTNS हेड (श्रेणी › उपश्रेणी) ===== */
 let univOffReq=[];   // अतिरिक्त "साथ में भी" शर्तें: {l:लेबल, k:Set(BNS धाराएँ)|null, s:विशेष-कानून id|null}
@@ -11556,6 +11631,9 @@ function fdcCatOf(cst){
   if(/^RE-?OPEN/.test(c)) return 'reopen';
   return null;
 }
+// FIR Current Status (FDC) पंक्ति में REFUSED (Current Status या किसी स्थिति/प्रकार कॉलम में) — पेंडिंग में नहीं गिना जाता
+function fdcRefusedRow(r){ return r[12]===1 || isRefusedText(FDC.cst[r[10]]); }
+function fdcCatRow(r){ return fdcRefusedRow(r) ? null : fdcCatOf(FDC.cst[r[10]]); }
 function sasCatOf(status){
   const s=String(status||'');
   if(isRefusedText(s)) return null;   // REFUSED INVESTIGATION पेंडिंग नहीं
@@ -11570,8 +11648,8 @@ function buildPendencyRowsGeneric(){
 function buildPendencyRowsFDC(){
   return FDC.rows.map(r=>{
     const ps=String(FDC.ps[r[1]]||'').trim().toUpperCase(); const cst=FDC.cst[r[10]];
-    const cat = fdcCatOf(cst);
-    return {ps, fir:r[2], reg:r[3], section:FDC.act1[r[4]]||'', cat, pendingLike:cat!=null, regYear:regYearOf(r[3]), refused:isRefusedText(cst)};
+    const cat = fdcCatRow(r);
+    return {ps, fir:r[2], reg:r[3], section:FDC.act1[r[4]]||'', cat, pendingLike:cat!=null, regYear:regYearOf(r[3]), refused:fdcRefusedRow(r)};
   });
 }
 function sasCatOfRaw(r){
@@ -11729,6 +11807,19 @@ function pendencyInsightsHTML(agg){
   return h+`<div class="ins-note">ℹ️ ${nt}</div>`;
 }
 
+// FIR Current Status (FCS) के हर मान का व्यवहार — कौन-सा पेंडिंग गिना गया, कौन-सा रिफ्यूज़ के रूप में बाहर
+function pendFdcAuditHTML(source){
+  if(!(source==='fdc'||source==='automerge'||source==='combined')||typeof FDC==='undefined'||!FDC||!FDC.rows||!FDC.rows.length) return '';
+  const m=new Map(); let flagged=0;
+  FDC.rows.forEach(r=>{ const c=FDC.cst[r[10]]||'', ref=fdcRefusedRow(r); if(r[12]===1&&!isRefusedText(c)) flagged++; const k=c+'\u0001'+(ref?'R':''); m.set(k,(m.get(k)||0)+1); });
+  const rows=[...m.entries()].map(([k,n])=>{ const [c,ref]=k.split('\u0001'); let tr,col; if(ref){ tr='🚫 रिफ्यूज़ — पेंडिंग से बाहर'; col='#B45309'; } else { const cat=fdcCatOf(c); if(cat==='ui'){ tr='✅ पेंडिंग (जाँच में लंबित)'; col='#15803D'; } else if(cat==='173193'){ tr='173(8)/193(9) — अलग वर्ग'; col='#2F6FED'; } else if(cat==='reopen'){ tr='री-ओपन — अलग वर्ग'; col='#7C3AED'; } else { tr='अन्य — पेंडिंग में नहीं'; col='#64748B'; } } return {c:c||'(खाली)',n,tr,col}; }).sort((a,b)=>b.n-a.n);
+  const refN=rows.filter(x=>x.tr.startsWith('🚫')).reduce((a,x)=>a+x.n,0);
+  let h=`<details class="ud-wrap" style="margin-top:12px"><summary><b>🔎 FIR Current Status (FCS) मानों की जाँच</b> <small>— रिफ्यूज़ FIR पेंडिंग से बाहर: ${refN.toLocaleString('en-IN')}</small></summary><div class="tbl-outer" style="margin-top:8px"><table class="data-tbl"><thead><tr><th>Current Status का मान</th><th>प्रकरण</th><th>पेंडेंसी में व्यवहार</th></tr></thead><tbody>`;
+  rows.forEach(x=>{ h+=`<tr><td class="desc-td">${escHtml(x.c)}</td><td>${x.n.toLocaleString('en-IN')}</td><td style="color:${x.col};font-weight:700">${x.tr}</td></tr>`; });
+  h+='</tbody></table></div>';
+  if(flagged) h+=`<div class="note" style="margin-top:6px">ℹ️ ${flagged.toLocaleString('en-IN')} प्रकरणों में Current Status कुछ और है पर Final Form / प्रकार जैसे किसी अन्य कॉलम में “Refused” लिखा है — उन्हें भी पेंडिंग से बाहर रखा गया है।</div>`;
+  return h+'<div class="note" style="margin-top:6px;font-size:12px">किसी मान का व्यवहार गलत लगे तो वही मान मुझे बताइए — नियम तुरंत सुधार दिया जाएगा। (केवल “UNDER INVESTIGATION” पेंडिंग गिना जाता है; रिफ्यूज़ बाहर।)</div></details>';
+}
 function populatePendencyYearSelect(){
   const rows = buildPendencyRows(document.getElementById('pendSource').value);
   const years = availablePendencyYears(rows);
@@ -11746,7 +11837,7 @@ function renderPendencyPage(){
   const rows = buildPendencyRows(source);
   const agg = aggregatePendency(rows, targetYear);
   document.getElementById('pendSourceNote').innerHTML = sourceNoteHTML(source);
-  document.getElementById('pendInsights').innerHTML = pendencyInsightsHTML(agg);
+  document.getElementById('pendInsights').innerHTML = pendencyInsightsHTML(agg) + pendFdcAuditHTML(source);
   document.getElementById('pendTable').innerHTML = pendencyTableHTML(agg, targetYear);
   const pc=document.getElementById('pendCatTable');
   if(pc){
@@ -11803,7 +11894,7 @@ function downloadPendencyAgeList(){
   let cbAge=null; // 1/5 वर्ष+ सूची = अपराध शाखा (प्रारूप-3) वाली परिभाषा, Current Status (FDC) से
   if(typeof FDC!=='undefined' && FDC && FDC.rows && FDC.rows.length){
     cbAge=[];
-    FDC.rows.forEach(r=>{ if(!r[3] || !apradhCstMatches('pending',FDC.cst[r[10]])) return; const dd=new Date(r[3]); if(isNaN(dd.getTime())) return;
+    FDC.rows.forEach(r=>{ if(!r[3] || !apradhCstMatches('pending',FDC.cst[r[10]],r)) return; const dd=new Date(r[3]); if(isNaN(dd.getTime())) return;
       cbAge.push({ps:FDC.ps[r[1]], fir:r[2], reg:r[3], section:FDC.act1[r[4]]||'', cat:'ui', ageDays:Math.round((new Date()-dd)/86400000)}); });
   }
   const y5 = (cbAge||withAge).filter(r=>r.ageDays > 5*365);
@@ -12580,7 +12671,7 @@ function dqBuildReport(){
       const mk=(detail)=>({ps:e.ps, fir, date:reg, id:e.id||'', detail, srcs:(g?'G':'')+(s?'S':'')+(f?'F':'')});
       // 1) स्थिति-टकराव
       const st=[]; 
-      if(f) st.push(['FDC',norm(fdcCatOf(FDC.cst[f[10]])),FDC.cst[f[10]]]);
+      if(f) st.push(['FDC',norm(fdcCatRow(f)),FDC.cst[f[10]]]);
       if(s) st.push(['SAS',norm(sasCatOf(s[9])),s[9]]);
       if(g) st.push(['Generic',norm(genCatOf(g[5],g)),['पैडिंग','चालान','एफ आर','193(9)'][g[5]]]);
       if(st.length>1 && new Set(st.map(x=>x[1])).size>1) issues.relStatusConflict.push(mk(st.map(x=>x[0]+': '+x[2]).join(' | ')));
@@ -14251,6 +14342,7 @@ function parseLiveFDC(aoa){ return __withDateHint(aoa,['fir regd. dt.','fir reg.
 function parseLiveFDC_raw(aoa){
   if(!aoa || aoa.length<2) throw new Error('empty sheet');
   const idx = buildHeaderIndex(aoa[0]);
+  const stCols = aoa[0].map((h,i)=>/status|type|final|form|disposal|result/i.test(String(h==null?'':h))?i:-1).filter(i=>i>=0);
   const ffillCols = ['district','circle office','police station'];
   const last = {};
   const dicts = {circles:[],ps:[],src:[],fft:[],cst:[],act1:[],act2:[]};
@@ -14279,7 +14371,8 @@ function parseLiveFDC_raw(aoa){
     const act2 = String(colVal(raw, idx, ['act & section(charge sheet)','act & section (charge sheet)'])||'').trim().slice(0,600);
     const cst = String(colVal(raw, idx, ['current status of fir'])||'').trim();
     const firCode = String(colVal(raw, idx, ['fir code'])||'').trim();
-    rows.push([enc(circle,'circles'), enc(ps,'ps'), fir, regDt, enc(act1,'act1'), enc(src,'src'), enc(fft,'fft'), csfrno, csfrdt, enc(act2,'act2'), enc(cst,'cst'), firCode]);
+    const refFlag = stCols.some(ci=>isRefusedText(raw[ci])) ? 1 : 0;   // स्थिति/प्रकार/Final-Form जैसे किसी भी कॉलम में REFUSED
+    rows.push([enc(circle,'circles'), enc(ps,'ps'), fir, regDt, enc(act1,'act1'), enc(src,'src'), enc(fft,'fft'), csfrno, csfrdt, enc(act2,'act2'), enc(cst,'cst'), firCode, refFlag]);
   }
   if(!rows.length) throw new Error('no usable rows');
   return {circles:dicts.circles, ps:dicts.ps, src:dicts.src, fft:dicts.fft, cst:dicts.cst, act1:dicts.act1, act2:dicts.act2, rows};
@@ -18105,7 +18198,7 @@ try{ initDispWordCircle(); }catch(e){}
     if((source==='generic'||dedupe) && typeof GEN!=='undefined' && GEN)
       GEN.forEach(function(r){ var reg=parse(r[3]); push(r[0],r[2],r[3],genCatOf(r[5],r),(r[6]!=null&&reg!=null)?reg+r[6]:null,r[9]); });
     if((source==='fdc'||dedupe) && typeof FDC!=='undefined' && FDC && FDC.rows)
-      FDC.rows.forEach(function(r){ var cs0=FDC.cst[r[10]]; push(FDC.ps[r[1]],r[2],r[3],(fdcCatOf(cs0)||((cs0==='')?'ui':null)),r[8]?parse(r[8]):null,FDC.act1[r[4]]); });
+      FDC.rows.forEach(function(r){ var cs0=FDC.cst[r[10]]; push(FDC.ps[r[1]],r[2],r[3],(fdcRefusedRow(r)?null:(fdcCatOf(cs0)||((cs0==='')?'ui':null))),r[8]?parse(r[8]):null,FDC.act1[r[4]]); });
     if((source==='sas'||dedupe) && typeof RAW!=='undefined' && RAW)
       RAW.forEach(function(r){ push(r[0],r[2],r[1],sasCatOfRaw(r),r[11]?parse(r[11]):null,r[10]); });
     return {rows:out,skipped:skipped,srcRows:srcRows,dups:dups,badReg:badReg};
