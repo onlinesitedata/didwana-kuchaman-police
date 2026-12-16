@@ -2780,7 +2780,7 @@ html[data-theme="dark"] .us-bar{background:#2C3444}
       <div class="ctx-title">🔎 खोजें — FIR नंबर / थाना / धारा / IO / स्थिति / Source</div>
       <div class="univ-suggest-wrap">
         <input type="text" id="univSearchInput" placeholder="जैसे: 363, MAKRANA, BNS-303, चालान, POCSO..." autocomplete="off" style="width:100%;padding:11px 12px;border-radius:12px;border:1.5px solid var(--line);font-size:14px;"
-          oninput="onUnivSearchInput()" onfocus="onUnivSearchInput()" onkeydown="univSuggestKeyNav(event)">
+          oninput="onUnivSearchInput()" onfocus="onUnivSearchFocus()" onkeydown="univSuggestKeyNav(event)">
         <div id="univSuggestBox" class="univ-suggest-box" style="display:none;"></div>
         <button type="button" id="univQClear" class="us-qclear" onclick="univClearQ()" title="खोज साफ़ करें" style="display:none">✕</button>
       </div>
@@ -9862,6 +9862,8 @@ function normStatusKey(s){
   if(/पैडिंग|pending|under\s*investigation/i.test(t)) return 'pending';
   return 'other';
 }
+// स्थिति के पर्यायवाची/वर्तनी-भेद — "पेंडिंग / पैंडिंग / लंबित", "एफआर / एफ.आर.", "चार्जशीट" आदि टाइप करने पर भी खोज मिले
+const UNIV_STATUS_SYN = {pending:'पेंडिंग पैंडिंग पेन्डिंग पेंडेंसी लंबित लम्बित अनुसंधानाधीन विचाराधीन pending', chargesheet:'चार्जशीट चार्ज-शीट आरोपपत्र अभियोगपत्र chargesheet charge-sheet', fr:'एफआर एफ.आर. अंतिम-रिपोर्ट खात्मा fr final-report', refuse:'रिफ्यूज refused refuse', reopen:'री-ओपन रीओपन reopen', '1939':'193(9) 1939 बीएनएसएस bnss'};
 const STATUS_LABEL_HI = {chargesheet:'चालान', fr:'एफ आर', '1939':'193(9) बीएनएसएस', pending:'पैडिंग अनुसंधान', refuse:'रिफ्यूज FIR', reopen:'री-ओपन', other:null};
 
 // ---------- यूनिवर्सल सर्च इंडेक्स — Power Query के "Merge Queries" (Full Outer Join) जैसा ----------
@@ -9993,7 +9995,7 @@ function buildSearchIndex(){
     e.actFlags = getActFlags((e.section||'')+' '+(e.status||''));
     const catsTxt = e.cats ? Object.values(e.cats).filter(Boolean).join(' ') : '';
     const _d=String(e.date||'').slice(0,10), _dm=/^\d{4}-\d{2}-\d{2}$/.test(_d)?(_d.slice(8,10)+'/'+_d.slice(5,7)+'/'+_d.slice(0,4)+' '+_d.slice(8,10)+'-'+_d.slice(5,7)+'-'+_d.slice(0,4)):'';
-      e.blob = univNorm([e.firId||'',e.src,e.ps,e.psHi,e.circle,e.fir,e.status,e.statusDisplay,e.section,e.invBaseSection,e.io,e.infoSource,e.extra,(e.frSub?FR_SUB_LABELS[e.frSub]:''),catsTxt,_d,_dm,e.year||'',(e.month?(MONTH_NAMES_HI[e.month]||''):'')].join(' '));
+      e.blob = univNorm([e.firId||'',e.src,e.ps,e.psHi,e.circle,e.fir,e.status,e.statusDisplay,e.section,e.invBaseSection,e.io,e.infoSource,e.extra,(e.frSub?FR_SUB_LABELS[e.frSub]:''),catsTxt,_d,_dm,e.year||'',(e.month?(MONTH_NAMES_HI[e.month]||''):''),(UNIV_STATUS_SYN[e.statusNorm]||'')].join(' '));
     idx.push(e);
   });
   return idx;
@@ -10288,6 +10290,7 @@ const UNIV_SCOPES = [
   {key:'src', icon:'🗂️', label:'डेटा स्रोत में'},
   {key:'cat', icon:'🏷️', label:'अपराध श्रेणी में'},
 ];
+function univHas(r,key,q){ return univBlob(univFld(r,key),q); }   // फ़ील्ड में खोज — स्पेस = AND, a|b = OR, -शब्द = छोड़ें
 function matchUnivScope(r, scope, q){
   if(!q) return false;
   switch(scope){
@@ -10295,27 +10298,43 @@ function matchUnivScope(r, scope, q){
       const f=univFld(r,'fir');
       // केवल अंक (या अंक/वर्ष) हों तो पूरे FIR-क्रमांक से मिलान — "45" खोजने पर 145 / 450 न आएँ
       if(/^\d{1,6}(?:\s*\/\s*\d{2,4})?$/.test(q)){ const qq=q.replace(/\s+/g,''), ff=f.replace(/\s+/g,''); return new RegExp('(^|[^0-9])'+qq.replace(/\//g,'\\/')+'([^0-9]|$)').test(ff); }
-      return f.includes(q);
+      return univBlob(f,q);
     }
     case 'section': {
-      const numM = q.match(/\d+/);
-      if(numM && numM[0]===q.trim()){
+      const numM = q.match(/^\d+$/);
+      if(numM){
         const re = new RegExp('\\b'+numM[0]+'\\b');
         return re.test(univFld(r,'section')) || re.test(univFld(r,'invBaseSection'));
       }
-      return univFld(r,'section').includes(q) || univFld(r,'invBaseSection').includes(q);
+      return univHas(r,'section',q) || univHas(r,'invBaseSection',q);
     }
-    case 'ps': return univFld(r,'ps').includes(q) || univFld(r,'psHi').includes(q) || univFld(r,'circle').includes(q);
-    case 'io': return univFld(r,'io').includes(q);
-    case 'status': return univFld(r,'status').includes(q) || univFld(r,'statusDisplay').includes(q) || (normStatusKey(q)===r.statusNorm && !!r.statusNorm);
-    case 'infoSource': return univFld(r,'infoSource').includes(q);
-    case 'src': return univFld(r,'src').includes(q);
+    case 'ps': return univHas(r,'ps',q) || univHas(r,'psHi',q) || univHas(r,'circle',q);
+    case 'io': return univHas(r,'io',q);
+    case 'status': {
+      const c=r._n||(r._n={}); if(c.stx===undefined) c.stx=univNorm([r.status,r.statusDisplay,UNIV_STATUS_SYN[r.statusNorm]||''].join(' '));
+      return univBlob(c.stx,q) || (normStatusKey(q)===r.statusNorm && !!r.statusNorm);
+    }
+    case 'infoSource': return univHas(r,'infoSource',q);
+    case 'src': return univHas(r,'src',q);
     case 'cat': {
       if(r._n===undefined||r._n.cat===undefined){ const catsTxt = r.cats ? Object.values(r.cats).filter(Boolean).join(' ') : ''; const frTxt = r.frSub ? (FR_SUB_LABELS[r.frSub]||'') : ''; (r._n||(r._n={})).cat=univNorm(catsTxt+' '+frTxt+' '+(r.extra||'')); }
-      return r._n.cat.includes(q);
+      return univBlob(r._n.cat,q);
     }
     case 'all': default: return univBlob(r.blob,q);
   }
+}
+// "FIR 363" / "धारा 363" जैसे उपसर्ग-युक्त प्रश्न: उपसर्ग हटाकर मान निकालना (सुझाव-सूची व खोज दोनों में एक-सा व्यवहार)
+const UNIV_FIR_PREFIX = /^(fir|एफ\s*\.?\s*आई\s*\.?\s*आर\s*\.?|प्रकरण(?:\s*(?:सं(?:ख्या)?|नंबर|नं\.?))?)\s*[:.\-]?\s*(.+)$/i;
+const UNIV_SEC_PREFIX = /^(धारा|dhara|u\/s|section|sec)\s*[:.\-]?\s*(.+)$/i;
+function univSplitPrefix(q){ let m=q.match(UNIV_FIR_PREFIX); if(m&&m[2].trim()) return {scope:'fir',val:m[2].trim()}; m=q.match(UNIV_SEC_PREFIX); if(m&&m[2].trim()) return {scope:'section',val:m[2].trim()}; return {scope:null,val:q}; }
+function univScopeQuery(scope,q){ const sp=univSplitPrefix(q); return (sp.scope&&sp.scope===scope)?sp.val:q; }
+// टाइप किए पाठ के अनुसार कौन-सा फ़ील्ड सबसे पहले सुझाएँ (अंक → धारा/FIR, स्थिति-शब्द → स्थिति)
+function univIsStatusWord(q){ if(normStatusKey(q)!=='other'&&normStatusKey(q)!=='') return true; return Object.keys(UNIV_STATUS_SYN).some(k=>UNIV_STATUS_SYN[k].split(/\s+/).some(w=>{ w=univNorm(w); return w===q||(q.length>=3&&w.indexOf(q)===0); })); }
+function univSuggestRank(q){
+  const firLike=/^\d{1,6}\s*\/\s*\d{2,4}$/.test(q)||/^\d{5,}$/.test(q), shortNum=/^\d{1,4}$/.test(q);
+  const pref=firLike?['fir','all']:shortNum?['section','fir','all']:univIsStatusWord(q)?['status','all']:null;
+  const base=k=>UNIV_SCOPES.findIndex(s=>s.key===k);
+  return k=>pref?(pref.indexOf(k)>-1?pref.indexOf(k):10+base(k)):base(k);
 }
 let univActiveScope = null; // सुझाव-सूची से चुना गया फ़ील्ड-स्कोप (null = सामान्य/auto खोज)
 
@@ -10324,6 +10343,7 @@ function debouncedUnivSearch(){
   clearTimeout(univSearchDebounceTimer);
   univSearchDebounceTimer = setTimeout(runUniversalSearch, 180);
 }
+function onUnivSearchFocus(){ buildUnivSuggestions(); }   // फ़ोकस पर केवल सुझाव दिखें — चुना हुआ फ़ील्ड-स्कोप व परिणाम न बदलें
 function onUnivSearchInput(){
   univActiveScope = null; // टाइप करते समय पुराना जबरन-स्कोप हटाएं
   clearTimeout(window._univSugT); window._univSugT=setTimeout(()=>buildUnivSuggestions(),(SEARCH_IDX&&SEARCH_IDX.length>25000)?220:90);   // तेज़ टाइपिंग में हर अक्षर पर भारी गणना नहीं
@@ -10346,23 +10366,16 @@ function runUniversalSearch(){
 
   if(univActiveScope && univActiveScope!=='all'){
     // सुझाव-सूची से चुना गया सटीक फ़ील्ड-स्कोप
-    univResultsFull = pool.filter(r => matchUnivScope(r, univActiveScope, q));
+    const qq = univScopeQuery(univActiveScope, q);
+    univResultsFull = pool.filter(r => matchUnivScope(r, univActiveScope, qq));
   } else {
     // धारा/FIR स्कोप्ड सर्च: "FIR 363" केवल FIR फ़ील्ड में, "धारा 363" केवल धारा/Act फ़ील्ड में खोजे — एक-दूसरे में मिश्रण न हो
-    const firPrefixRe = /^(fir|एफ\s*\.?\s*आई\s*\.?\s*आर\s*\.?|प्रकरण(?:\s*(?:सं(?:ख्या)?|नंबर|नं\.?))?)\s*[:.\-]?\s*(.+)$/i;
-    const secPrefixRe = /^(धारा|dhara|u\/s|section|sec)\s*[:.\-]?\s*(.+)$/i;
-    let scoped = null, m;
-    if(m = q.match(firPrefixRe)){
-      const val = m[2].trim();
-      if(val) scoped = pool.filter(r => matchUnivScope(r,'fir',val));
-    } else if(m = q.match(secPrefixRe)){
-      const val = m[2].trim();
-      if(val) scoped = pool.filter(r => matchUnivScope(r,'section',val));
-    }
-    univResultsFull = scoped ? scoped : pool.filter(r => univBlob(r.blob,q));
+    const sp = univSplitPrefix(q);
+    univResultsFull = sp.scope ? pool.filter(r => matchUnivScope(r,sp.scope,sp.val)) : pool.filter(r => univBlob(r.blob,q));
   }
   univPage=0;
   renderUnivPage();
+  if(univActiveScope && univActiveScope!=='all' && univResultsFull.length){ const sc=UNIV_SCOPES.find(s=>s.key===univActiveScope); if(sc) countEl.textContent += ' • खोज: '+sc.label; }
   renderUnivPivot();
 }
 // ---------- Google-जैसी सुझाव सूची (टाइप करते ही: किस फ़ील्ड में खोजना है चुनें) ----------
@@ -10374,9 +10387,12 @@ function buildUnivSuggestions(){
   univSuggestActiveIdx = -1;
   if(q.length<2){ sbox.style.display='none'; sbox.innerHTML=''; return; }
   const pool = getUnivFilteredPool();
-  const withCounts = UNIV_SCOPES
-    .map(s => ({...s, cnt: pool.reduce((n,r)=> n + (matchUnivScope(r, s.key, q) ? 1:0), 0)}))
-    .filter(s => s.cnt > 0); // शून्य (0) परिणाम वाले विकल्प सूची में नहीं दिखाएं
+  const sp = univSplitPrefix(q), rank = univSuggestRank(sp.scope?sp.val:q);
+  const scopes = sp.scope ? UNIV_SCOPES.filter(s=>s.key===sp.scope) : UNIV_SCOPES;   // "FIR 363" / "धारा 363" लिखने पर सीधे वही फ़ील्ड
+  const withCounts = scopes
+    .map(s => { const qq=univScopeQuery(s.key,q); return {...s, cnt: pool.reduce((n,r)=> n + (matchUnivScope(r, s.key, qq) ? 1:0), 0)}; })
+    .filter(s => s.cnt > 0)   // शून्य (0) परिणाम वाले विकल्प सूची में नहीं दिखाएं
+    .sort((a,b)=>rank(a.key)-rank(b.key));
   if(!withCounts.length){
     sbox.innerHTML = `<div class="univ-suggest-cat">"${escHtml(input.value.trim())}" — किसी भी फ़ील्ड में कोई परिणाम नहीं मिला</div>`;
     sbox.style.display = 'block';
@@ -10387,7 +10403,7 @@ function buildUnivSuggestions(){
   withCounts.forEach((s,i)=>{
     h += `<div class="univ-suggest-item" data-idx="${i}" onclick="applyUnivSuggestion('${s.key}')">
       <span class="usi-icon">${s.icon}</span>
-      <span class="usi-txt">${s.label} — <b>${qh}</b></span>
+      <span class="usi-txt">${s.label} — <b>${sp.scope?escHtml(sp.val):qh}</b></span>
       <span class="usi-cnt">${s.cnt}</span>
     </div>`;
   });
@@ -10409,7 +10425,7 @@ function univLooksNL(q){ q=String(q||'').trim(); const w=q.split(/\s+/).filter(B
 function univSuggestKeyNav(ev){
   const sbox = document.getElementById('univSuggestBox');
   if(ev.key==='Enter' && univLooksNL(document.getElementById('univSearchInput').value) && univSuggestActiveIdx<0){ ev.preventDefault(); univAiSearch(); return; }
-  if(!sbox || sbox.style.display==='none') { if(ev.key==='Enter'){ runUniversalSearch(); } return; }
+  if(!sbox || sbox.style.display==='none') { if(ev.key==='Enter'){ runUniversalSearch(); } else if(ev.key==='ArrowDown'){ buildUnivSuggestions(); } return; }
   const items = [...sbox.querySelectorAll('.univ-suggest-item')];
   if(!items.length) return;
   if(ev.key==='ArrowDown'){ ev.preventDefault(); univSuggestActiveIdx = Math.min(univSuggestActiveIdx+1, items.length-1); }
