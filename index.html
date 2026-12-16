@@ -2355,7 +2355,7 @@ html[data-theme="dark"] .us-bar{background:#2C3444}
     <div class="dropzone" onclick="document.getElementById('wrFileInput').click()" style="margin-top:12px">
       📄 यहाँ क्लिक कर फ़ाइल चुनें (.xlsx / .xls / .csv)
     </div>
-    <input type="file" id="wrFileInput" accept=".xlsx,.xls,.csv" style="display:none">
+    <input type="file" id="wrFileInput" accept=".xlsx,.xls,.csv" style="display:none" onchange="document.getElementById('wrUpdateStatus').textContent=this.files[0]?'📄 '+this.files[0].name+' चुनी गई — अब नीचे \'डेटा अपडेट करें\' दबाएँ':''">
     <textarea id="wrPasteArea" rows="3" placeholder="...या यहां एक्सेल से कॉपी करके पेस्ट करें (हैडिंग वाली पंक्ति सहित)" style="width:100%;padding:10px;border-radius:8px;border:1.5px solid var(--line);font-family:monospace;margin-top:12px"></textarea>
     <div class="rowline" style="margin-top:12px;">
       <label style="font-size:12.5px;"><input type="radio" name="wrMergeMode" value="replace" checked> पूरी तरह बदलें (Replace)</label>
@@ -17055,9 +17055,26 @@ async function wrDiagnose(){
   out.push(wrIsUnsynced() ? '🟠 4) इस डिवाइस पर ऐसा वांछित डेटा है जो Sheet तक नहीं पहुँचा।<br>'+wrActionButtons() : '🟢 4) इस डिवाइस का कोई वांछित डेटा Sheet पर भेजना बाकी नहीं।');
   show();
 }
+/* वांछित डेटा सफ़ाई: टूटी पंक्तियाँ जोड़ना + थाना/जिला/राज्य/अपराध एकरूपता */
+function wrSkel(v){return String(v||'').toLowerCase().normalize('NFD').replace(/[\u200b-\u200d\u093c\u0901\u0902\u094d\s\-_.()]/g,'').replace(/\u0940/g,'\u093f').replace(/\u0942/g,'\u0941').replace(/न(?=[तदगड])/g,'');}
+const WR_CANON=(function(){const m={};`डीडवाना=didwana,deedwana;मौलासर=molasar,maulasar;खुनखुना=khunkhuna;जसवन्तगढ़=jaswantgarh;लाडनूं=ladnun,ladnu;कुचामन सिटी=kuchamancity,कुचामनशहर;नावां शहर=nawacity,nawasahar,nawancity;मारोठ=maroth;चितावा=chitawa;मकराना=makrana;परबतसर=parbatsar,parvatsar;पीलवा=peelwa,pilwa;गच्छीपुरा=gachhipura,gachipura;बरड़वा=barwda,bardwa;डीडवाना-कुचामन=didwanakuchaman,didwanakuchman,deedwanakuchaman,deedwanakuchamancity,डीडवानाकुचामनसिटी;नागौर=nagaur,nagour;जयपुर=jaipur;सीकर=sikar;चूरू=churu,चुरू;अजमेर=ajmer;जोधपुर=jodhpur;बीकानेर=bikaner;राजस्थान=rajasthan,raj;हरियाणा=haryana;पंजाब=punjab;उत्तर प्रदेश=uttarpradesh,up;मध्य प्रदेश=madhyapradesh,mp;गुजरात=gujarat,gujrat;दिल्ली=delhi,delhinctofdelhi,newdelhi;महाराष्ट्र=maharashtra;बिहार=bihar;पश्चिम बंगाल=westbengal`.split(';').forEach(x=>{const [h,a]=x.split('=');[h].concat((a||'').split(',')).forEach(k=>{if(k)m[wrSkel(k)]=h;});});return m;})();
+function wrPlace(v){const t=String(v||'').replace(/[\u200b-\u200d]/g,'').replace(/\s+/g,' ').trim();const b=t.replace(/^(पुलिस थाना|थाना|ps )\s*/i,'').replace(/[ ,]*(जिला|dist\.?).*$/i,'');const k=wrSkel(b);if(/(डिडव|didw|deedw).*(कुच|kuch)/.test(k))return 'डीडवाना-कुचामन';return WR_CANON[k]||t;}
+const WR_CRIME=[[/138|एनआईएक्ट|niact/,'आर्थिक अपराध','एनआई एक्ट 138'],[/हत्याकाप्रयास|307/,'शरीर संबंधी','हत्या का प्रयास'],[/हत्या|मर्डर/,'शरीर संबंधी','हत्या'],[/बलात्कार|पोक्सो|pocso/,'महिला/बाल अपराध','बलात्कार/पोक्सो'],[/दहेज|498/,'महिला/बाल अपराध','दहेज प्रताड़ना'],[/अपहरण/,'शरीर संबंधी','अपहरण'],[/डकैति/,'संपत्ति संबंधी','डकैती'],[/लुट/,'संपत्ति संबंधी','लूट'],[/नकबज/,'संपत्ति संबंधी','नकबजनी'],[/चोरि/,'संपत्ति संबंधी','चोरी'],[/धोखा|ठगि|420/,'आर्थिक अपराध','धोखाधड़ी'],[/आर्म्स|आमर्स|arms/,'स्थानीय एवं विशेष अधिनियम','आर्म्स एक्ट'],[/आबकारि|excise/,'स्थानीय एवं विशेष अधिनियम','आबकारी एक्ट'],[/ndps|एनडिपिएस|मादक/,'स्थानीय एवं विशेष अधिनियम','एनडीपीएस'],[/एक्सिड|दुघटना|दुर्घटना/,'सड़क दुर्घटना','एक्सीडेंट'],[/अन्यएक्ट/,'स्थानीय एवं विशेष अधिनियम','अन्य एक्ट'],[/अन्य|भादस|बिएनएस/,'अन्य भादस/बीएनएस','अन्य']].map(x=>[new RegExp(wrSkel(x[0].source).length?x[0].source.split('|').map(p=>wrSkel(p)).join('|'):x[0].source),x[1],x[2]]);
+function wrCrime(v){const k=wrSkel(v);if(!k||k==='sw')return v;const h=WR_CRIME.find(x=>x[0].test(k));return h?h[1]+' — '+h[2]:v;}
+function wrCleanRows(rows){
+  const dbl=r=>r&&r.length>=14&&r[2]&&r[2]===r[3]&&r[4]===r[5]&&r[6]===r[7];
+  const out=[rows[0]];
+  for(let i=1;i<rows.length;i++){let r=rows[i].slice();
+    if(dbl(r)&&dbl(rows[i+1])){const b=rows[++i];r=[r[0],r[1]].concat([2,4,6,8,10,12].map(j=>r[j]),[2,4,6,8,10,12].map(j=>b[j]));}
+    out.push(r);}
+  const map=wrAutoDetectMap(out[0].map(h=>String(h||'')));
+  out.slice(1).forEach(r=>{['d','s','hs','hd','hst'].forEach(k=>{if(map[k]!==undefined)r[map[k]]=wrPlace(r[map[k]]);});if(map.cr!==undefined)r[map.cr]=wrCrime(r[map.cr]);});
+  return out;
+}
 function wrApplyNewRows(rows, statusEl, mode){
   mode = mode || 'replace';
   rows = wrNormRows(rows);
+  if(!wrParseRows(rows).error) rows = wrCleanRows(rows);
   const parsed = wrParseRows(rows);
   if(parsed.error){ statusEl.innerHTML='<span style="color:#b00020">'+parsed.error+'</span>'; return; }
   const newData = parsed.data;
