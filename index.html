@@ -3510,7 +3510,7 @@ html[data-theme="dark"] .us-bar{background:#2C3444}
 
     <div class="pcard" style="--ca:#1565C0;margin-top:8px">
       <div class="pcard-head"><div class="pcard-icon">📋</div><span class="pcard-badge" style="background:#e3f2fd;color:#1565C0">Apps Script Code</span></div>
-      <div class="pcard-title">Google Apps Script — पूरा Code (यहाँ से copy करें)</div>
+      <div class="pcard-title">Google Apps Script — पूरा Code (यहाँ से copy करें)<br><small style="color:#b00020">⚠️ यह केवल थाना-डेटा सिंक सर्वर का कोड है। वांछित/Sheet अपलोड वाले प्रोजेक्ट में इसे पेस्ट न करें।</small></div>
       <div class="pcard-desc" style="margin-bottom:12px">अगर डेटा Google Sheet में नहीं जा रहा, तो नीचे दिया Code Google Apps Script में deploy करें।<br>
       <b>Steps:</b> (1) Google Sheet खोलें → (2) Extensions → Apps Script → (3) नीचे का पूरा code paste करें → (4) Deploy → New Deployment → Web App → Execute as: Me, Who has access: Anyone → Deploy → URL copy करें।</div>
       <button class="btn-fill" style="background:linear-gradient(135deg,#1565C0,#0D47A1);margin-bottom:10px" onclick="copyAppsScript()">📋 Apps Script Code Copy करें</button>
@@ -4330,7 +4330,7 @@ async function bulkSyncAll(progressCb){
 // डिप्लॉयमेंट प्रक्रिया व कोड दिया गया है (देखें SHEET_WRITE_URL)।
 // ============================================================
 // ⚠️ यहाँ अपनी Apps Script Web App की URL डालें (deploy करने के बाद मिलेगी)
-const SHEET_WRITE_URL = 'https://script.google.com/macros/s/AKfycbzh7SSnHO8kTUv7US4EWrJI60GokB3e7-d8bthtPolifjdHxttTL82wwpTDVW-iMwGtzA/exec';
+const SHEET_WRITE_URL = 'https://script.google.com/macros/s/AKfycbwZ1nr_5_xQhVgSAPZDWGX68OO-DqUBMDeNLvmOgA-Ucm9xbDM-ltl7weBWtW2eB0C8sA/exec';
 const SHEET_WRITE_SECRET_DEFAULT = 'DK-POLICE-SHEETWRITE-509';
 function getSheetWriteSecret(){ try{ return localStorage.getItem('dkSheetWriteSecretOverride') || SHEET_WRITE_SECRET_DEFAULT; }catch(e){ return SHEET_WRITE_SECRET_DEFAULT; } }
 function isSheetWriteConfigured(){ return !!SHEET_WRITE_URL; }
@@ -17078,6 +17078,15 @@ function wrApplyNewRows(rows, statusEl, mode){
   const parsed = wrParseRows(rows);
   if(parsed.error){ statusEl.innerHTML='<span style="color:#b00020">'+parsed.error+'</span>'; return; }
   const newData = parsed.data;
+  if((mode||'replace')==='replace' && WANTED_DATA.length){
+    const low = newData.length < WANTED_DATA.length*0.7;
+    if(!confirm((low?'⚠️ नया डेटा पुराने से बहुत कम है!\n\n':'')+'अभी का डेटा: '+WANTED_DATA.length+'\nनया डेटा: '+newData.length+'\n\nपुराने का बैकअप डाउनलोड करके बदल दें?')){ statusEl.innerHTML='अपडेट रद्द किया गया — कुछ नहीं बदला।'; return; }
+    const csv = wrCurrentAoa().map(r=>r.map(v=>'"'+String(v).replace(/^([=+@])/,"'$1").replace(/"/g,'""')+'"').join(',')).join('\r\n');
+    const link = document.createElement('a');
+    link.href = URL.createObjectURL(new Blob(['\ufeff'+csv],{type:'text/csv'}));
+    link.download = 'wanted_backup_'+new Date().toISOString().slice(0,10)+'.csv';
+    document.body.appendChild(link); link.click(); link.remove();
+  }
   const mSelE=document.getElementById('wrSnapMonth'), ySelE=document.getElementById('wrSnapYear');
   const mm = mSelE ? parseInt(mSelE.value) : (new Date().getMonth()+1);
   const yy = ySelE ? parseInt(ySelE.value) : new Date().getFullYear();
@@ -23364,7 +23373,7 @@ function shrink(){
   DISP_CIRCLE_ORDER.length=0; O.disp.forEach(function(k){ if(CIRCLE_STATIONS_EN[k]) DISP_CIRCLE_ORDER.push(k); });
 }
 function scopeData(){
-  var S=state.ses; if(!S||S.role==='admin') return; var ok={}; S.ps.forEach(function(p){ ok[p]=1; }); var up=function(v){ return String(v==null?'':v).trim().toUpperCase(); };
+  var S=state.ses; if(!S||S.role==='admin') return; try{ if(window.dkDistSnap) window.dkDistSnap(); }catch(e){} var ok={}; S.ps.forEach(function(p){ ok[p]=1; }); var up=function(v){ return String(v==null?'':v).trim().toUpperCase(); };
   try{ GEN=GEN.filter(function(r){ return ok[up(r[0])]; }); }catch(e){}
   try{ if(FDC&&FDC.rows&&FDC.ps) FDC.rows=FDC.rows.filter(function(r){ return ok[up(FDC.ps[r[1]])]; }); }catch(e){}
   try{ RAW=RAW.filter(function(r){ return ok[up(r[0])]; }); }catch(e){}
@@ -23393,7 +23402,7 @@ function enter(ses){
   state.ses=ses; window.dkAuth.ses=ses;
   document.body.classList.add('dk-role-'+ses.role); chip(); wrapNav();
   if(ses.role!=='admin'){
-    shrink(); scopeData(); lockSelects(); observe();
+    shrink(); scopeData(); lockSelects(); observe(); try{ window.dkDistButton(); }catch(e){}
     try{ if(typeof saveOfflineCache==='function') saveOfflineCache(); }catch(e){}   // इस डिवाइस की कैश में केवल अपनी इकाई का डेटा रहे
     try{ if(typeof go==='function') go('home'); }catch(e){}
   }
@@ -23466,5 +23475,53 @@ if(document.readyState==='loading') document.addEventListener('DOMContentLoaded'
 })();
 </script>
 
+<script>
+(function(){
+var K='dkDistSnap';
+function load(){try{return JSON.parse(localStorage.getItem(K))||{}}catch(e){return {}}}
+var SN=load();
+function up(v){return String(v==null?'':v).trim().toUpperCase()}
+function esc(v){return String(v==null?'':v).replace(/[&<>"]/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]})}
+function nm(p){return (typeof ENG2HI_PS!=='undefined'&&ENG2HI_PS[p])||p}
+/* थाना-फ़िल्टर लगने से पहले केवल गिनती सहेजें (कोई प्रकरण विवरण नहीं) */
+window.dkDistSnap=function(){
+  var S=window.dkAuth&&dkAuth.ses; if(!S) return;
+  var full=function(o){return Object.keys(o).length>S.ps.length};
+  try{var c={};GEN.forEach(function(r){var l=+r[1];if(l!==60&&l!==90)return;var p=up(r[0]);
+    var x=c[p]||(c[p]={60:[0,0,0,0,0],90:[0,0,0,0,0]}),a=x[l];a[0]++;
+    if(+r[5]!==0){if(r[6]!=null&&+r[6]<=l)a[1]++;else a[2]++}else{a[3]++;if(!(r[7]!=null&&+r[7]<=l))a[4]++}});
+    if(full(c)){SN.c=c;SN.cAt=new Date().toLocaleString('hi-IN')}}catch(e){}
+  try{var src=(typeof FDC!=='undefined'&&FDC&&FDC.rows&&FDC.rows.length)?'fdc':'generic',d={};
+    buildPendencyRows(src).forEach(function(r){var p=up(r.ps),b=d[p]||(d[p]=[0,0,0,0]);if(!r.pendingLike)return;b[0]++;
+      if(r.cat==='ui'&&regOlderThan1Yr(r.reg))b[1]++;if(r.cat==='173193')b[2]++;if(r.cat==='reopen')b[3]++});
+    if(full(d)){SN.p=d;SN.pAt=new Date().toLocaleString('hi-IN')}}catch(e){}
+  try{localStorage.setItem(K,JSON.stringify(SN))}catch(e){}
+};
+function mine(){var S=dkAuth.ses,l=S.ps.map(up);
+  return GEN.filter(function(r){return l.indexOf(up(r[0]))>-1&&+r[5]===0&&(+r[1]===60||+r[1]===90)})
+  .map(function(r){var L=+r[1],d=r[7]==null||r[7]===''?null:+r[7];
+    var st=d==null?['दिन अज्ञात','#eeeeee']:d>L?['🔴 सीमा पार ('+(d-L)+' दिन)','#ffcdd2']:d>L-15?['🟠 '+(L-d)+' दिन शेष','#ffe0b2']:['🟢 समय सीमा में','#c8e6c9'];
+    return {d:d,bg:st[1],v:[nm(up(r[0])),r[2],r[9]||'',L,d==null?'-':d,st[0]]}})
+  .sort(function(a,b){return (b.d||0)-(a.d||0)})}
+function tbl(head,rows){return '<div style="overflow-x:auto"><table style="border-collapse:collapse;width:100%;font-size:12px" border="1" cellpadding="4"><tr style="background:#263238;color:#fff">'+head.map(function(h){return '<th>'+h+'</th>'}).join('')+'</tr>'+rows.map(function(r){return '<tr style="background:'+r.bg+'">'+r.v.map(function(v){return '<td>'+esc(v)+'</td>'}).join('')+'</tr>'}).join('')+'</table></div>'}
+function dist(obj,cells){var own=dkAuth.ses.ps.map(up),keys=Object.keys(obj).sort(),tot=null;
+  var rows=keys.map(function(p){var n=cells(obj[p]);return {bg:own.indexOf(p)>-1?'#fff59d':'#fff',v:[nm(p)].concat(n)}});
+  keys.forEach(function(p){var o=JSON.parse(JSON.stringify(obj[p]));if(!tot){tot=o;return}
+    (function add(a,b){for(var k in b){if(typeof b[k]==='object')add(a[k],b[k]);else a[k]+=b[k]}})(tot,o)});
+  if(tot)rows.push({bg:'#cfd8dc',v:['जिला योग'].concat(cells(tot))});return rows}
+function pct(a){var n=a[1]+a[2]+a[4];return n?(a[1]*100/n).toFixed(1)+'%':'-'}
+function open_(){
+  var m=mine(),h='<button onclick="this.parentNode.remove()">✖ बंद करें</button>';
+  h+='<h3>जिला पेंडेंसी</h3>'+(SN.p?'<small>'+esc(SN.pAt)+'</small>'+tbl(['थाना','कुल पेंडिंग','1 वर्ष+','173(8)/193(9)','री-ओपन'],dist(SN.p,function(a){return a})):'<p>जिला डेटा अभी नहीं मिला — लाइव सिंक के बाद दोबारा खोलें।</p>');
+  h+='<h3>60/90 दिवस — पूरा जिला</h3>'+(SN.c?'<small>'+esc(SN.cAt)+'</small>'+tbl(['थाना','60: कुल','60: पेंडिंग','60: %','90: कुल','90: पेंडिंग','90: %'],dist(SN.c,function(x){return [x[60][0],x[60][3],pct(x[60]),x[90][0],x[90][3],pct(x[90])]})):'<p>जिला डेटा अभी नहीं मिला।</p>');
+  h+='<h3>आपके पेंडिंग प्रकरण ('+m.length+')</h3><button id="dkDl">📥 Excel डाउनलोड</button>';
+  var head=['थाना','FIR','धारा','सीमा','पेंडिंग दिन','स्थिति'];
+  h+=tbl(head,m);
+  var o=document.createElement('div');o.style.cssText='position:fixed;inset:0;z-index:99999;background:#fff;color:#111;overflow:auto;padding:12px';o.innerHTML=h;document.body.appendChild(o);
+  o.querySelector('#dkDl').onclick=function(){var a=document.createElement('a');a.href=URL.createObjectURL(new Blob(['\ufeff<meta charset="utf-8">'+tbl(head,m)],{type:'application/vnd.ms-excel'}));a.download='pending_prakaran.xls';document.body.appendChild(a);a.click();a.remove()};
+}
+window.dkDistButton=function(){if(document.getElementById('dkDistBtn'))return;var b=document.createElement('button');b.id='dkDistBtn';b.textContent='📊 जिला सारणी व मेरे पेंडिंग';b.style.cssText='position:fixed;left:12px;bottom:84px;z-index:9000;padding:10px 14px;border:0;border-radius:22px;background:#00695c;color:#fff;font-weight:700';b.onclick=open_;document.body.appendChild(b)};
+})();
+</script>
 </body>
 </html>
