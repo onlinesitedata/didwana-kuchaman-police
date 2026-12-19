@@ -2366,6 +2366,7 @@ html[data-theme="dark"] .us-bar{background:#2C3444}
     <div class="db-modal-actions">
       <button class="btn-ghost" onclick="wrLoadOldData()">🔄 पुराना डेटा लोड करें</button>
       <button class="btn-ghost" onclick="wrDiagnose()">🩺 कनेक्शन जाँच</button>
+      <button class="btn-ghost" onclick="wrFixExisting()">🧹 मौजूदा डेटा सुधारें</button>
       <button class="btn-fill" style="background:linear-gradient(135deg,#4A148C,#2A0A4F)" onclick="wrLoadNewData()">📥 डेटा अपडेट करें</button>
       <button class="btn-ghost" onclick="closeWrModal()">बंद करें</button>
     </div>
@@ -16984,6 +16985,7 @@ function wrSheetErrHint(res){
 }
 function wrMarkUnsynced(on,info){ try{ if(on) localStorage.setItem('dkWantedUnsynced',JSON.stringify(Object.assign({at:Date.now()},info||{}))); else localStorage.removeItem('dkWantedUnsynced'); }catch(e){} }
 function wrIsUnsynced(){ try{ return !!localStorage.getItem('dkWantedUnsynced'); }catch(e){ return false; } }
+function wrFixExisting(){ const st=document.getElementById('wrUpdateStatus'); if(!WANTED_DATA.length){ st.innerHTML='पहले "पुराना डेटा लोड करें" दबाएँ, फिर यह बटन।'; return; } wrApplyNewRows(wrCurrentAoa(), st, 'replace'); }
 function wrCurrentAoa(){ const keys=Object.keys(WANTED_FIELD_LABELS); return [keys.map(k=>WANTED_FIELD_LABELS[k])].concat(WANTED_DATA.map(r=>keys.map(k=>r[k]||''))); }
 function wrActionButtons(){ return '<button class="btn-ghost sm" onclick="wrRetryPush()">🔁 Sheet पर फिर भेजें</button> <button class="btn-ghost sm" onclick="wrDownloadSheetCsv()">⬇️ Sheet हेतु CSV</button> <button class="btn-ghost sm" onclick="wrDiagnose()">🩺 कनेक्शन जाँच</button>'; }
 /** rows को "Wanted" टैब में भेजता है; सफल होने पर Sheet वापस पढ़कर पंक्तियाँ गिनकर पुष्टि करता है */
@@ -17061,16 +17063,38 @@ const WR_CANON=(function(){const m={};`डीडवाना=didwana,deedwana;�
 function wrPlace(v){const t=String(v||'').replace(/[\u200b-\u200d]/g,'').replace(/\s+/g,' ').trim();const b=t.replace(/^(पुलिस थाना|थाना|ps )\s*/i,'').replace(/[ ,]*(जिला|dist\.?).*$/i,'');const k=wrSkel(b);if(/(डिडव|didw|deedw).*(कुच|kuch)/.test(k))return 'डीडवाना-कुचामन';return WR_CANON[k]||t;}
 const WR_CRIME=[[/138|एनआईएक्ट|niact/,'आर्थिक अपराध','एनआई एक्ट 138'],[/हत्याकाप्रयास|307/,'शरीर संबंधी','हत्या का प्रयास'],[/हत्या|मर्डर/,'शरीर संबंधी','हत्या'],[/बलात्कार|पोक्सो|pocso/,'महिला/बाल अपराध','बलात्कार/पोक्सो'],[/दहेज|498/,'महिला/बाल अपराध','दहेज प्रताड़ना'],[/अपहरण/,'शरीर संबंधी','अपहरण'],[/डकैति/,'संपत्ति संबंधी','डकैती'],[/लुट/,'संपत्ति संबंधी','लूट'],[/नकबज/,'संपत्ति संबंधी','नकबजनी'],[/चोरि/,'संपत्ति संबंधी','चोरी'],[/धोखा|ठगि|420/,'आर्थिक अपराध','धोखाधड़ी'],[/आर्म्स|आमर्स|arms/,'स्थानीय एवं विशेष अधिनियम','आर्म्स एक्ट'],[/आबकारि|excise/,'स्थानीय एवं विशेष अधिनियम','आबकारी एक्ट'],[/ndps|एनडिपिएस|मादक/,'स्थानीय एवं विशेष अधिनियम','एनडीपीएस'],[/एक्सिड|दुघटना|दुर्घटना/,'सड़क दुर्घटना','एक्सीडेंट'],[/अन्यएक्ट/,'स्थानीय एवं विशेष अधिनियम','अन्य एक्ट'],[/अन्य|भादस|बिएनएस/,'अन्य भादस/बीएनएस','अन्य']].map(x=>[new RegExp(wrSkel(x[0].source).length?x[0].source.split('|').map(p=>wrSkel(p)).join('|'):x[0].source),x[1],x[2]]);
 function wrCrime(v){const k=wrSkel(v);if(!k||k==='sw')return v;const h=WR_CRIME.find(x=>x[0].test(k));return h?h[1]+' — '+h[2]:v;}
+/* v85: थाना = डेटा-स्रोत "SHO ..." से (18 आधिकारिक थाने), अपराध = श्रेणी/उप-श्रेणी, कचरा पंक्तियाँ व दोहराव हटाना */
+function wrK(v){return String(v||'').toLowerCase().replace(/[\u200b-\u200d\u093c\u0901\u0902\s.\-_()\/,:;|\\]/g,'').replace(/\u0940/g,'\u093f').replace(/\u0942/g,'\u0941');}
+const WR_PS_ALIAS=(function(){const t={DEEDWANA:'डीडवाना,didwana,deedwana,डिडवाना',MAULASAR:'मौलासर,मोलासर,मौलास,maulasar,molasar',KHUNKHUNA:'खुनखुना,khunkhuna,खुनख',JASWANTGARH:'जसवन्तगढ,जसवंतगढ,jaswantgarh,जसवन्त',LADNUN:'लाडनूं,लाडनू,लाडनु,ladnun',
+'NIMBI JODHA':'निम्बी,निंबी,nimbi','KUCHAMAN CITY':'कुचामन,kuchaman',NAWA:'नावा,नावां,नांवा,nawa,nava',MAROTH:'मारोठ,maroth',CHITAWA:'चितावा,chitawa',MAKRANA:'मकराना,makrana',PARVATSAR:'परबतसर,पर्वतसर,parvatsar,parbatsar',PEELWA:'पीलवा,पिलवा,peelwa,pilwa',GACHHIPURA:'गच्छीपुरा,गच्‍छीपुरा,गछीपुरा,gachhipura,gachipura',BARDWA:'बरडवा,बरड़वा,bardwa,barwda,barwa',BADU:'बडू,बड़ू,badu','MAHILA THANA DEEDWANA':'महिलाथाना,mahila','CYBER POLICE STATION':'साइबर,cyber'};
+const a=[];Object.keys(t).forEach(en=>t[en].split(',').forEach(x=>a.push([wrK(x),en])));return a.sort((p,q)=>q[0].length-p[0].length);})();
+function wrPsEn(txt){const k=wrK(String(txt||'').replace(/^.*?(?:SHO|SI|RPS)\s+/i,function(m){return /SHO/i.test(m)?'':m}).replace(/^(पुलिसथाना|पुलिस थाना|थाना)\s*/,''));
+  const base=wrK(String(txt||'').replace(/^\s*(पुलिस\s*थाना|थाना)\s*/,'').replace(/[ ,]*जिला.*$/,'').replace(/,.*$/,'').replace(/^SHO\s+/i,''));
+  const h=WR_PS_ALIAS.find(x=>base.startsWith(x[0]));return h?h[1]:null;}
+const WR_CR2=[[/138|niact|एनआईएक्ट|एनआई|निआई|niact/,'आर्थिक अपराध','एनआई एक्ट (धारा 138)'],[/हत्याकाप्रयास|हत्याप्रयास|307/,'शरीर संबंधी अपराध','हत्या का प्रयास'],[/हत्या|302|मर्डर/,'शरीर संबंधी अपराध','हत्या'],[/बलात्कार|पोक्सो|pocso|376/,'महिला एवं बाल अपराध','बलात्कार / पोक्सो'],[/दहेज|498/,'महिला एवं बाल अपराध','दहेज प्रताड़ना'],[/महिला/,'महिला एवं बाल अपराध','अन्य महिला अत्याचार'],[/अपहरण|363/,'शरीर संबंधी अपराध','अपहरण'],[/मारपिट|चोट|323|324/,'शरीर संबंधी अपराध','मारपीट / चोट'],[/लुटडकैति/,'संपत्ति संबंधी अपराध','लूट / डकैती'],[/डकैति|dacoit/,'संपत्ति संबंधी अपराध','डकैती'],[/लुट|लूट|loot|robbery/,'संपत्ति संबंधी अपराध','लूट'],[/नकबज/,'संपत्ति संबंधी अपराध','नकबजनी'],[/चोरि|चोरी|379|380/,'संपत्ति संबंधी अपराध','चोरी'],[/धोखा|ठगि|420|कुटरचित/,'आर्थिक अपराध','धोखाधड़ी'],[/आबकारि|आबअधिनिमय|आबअधिनियम|excise/,'विशेष एवं स्थानीय अधिनियम','आबकारी एक्ट'],[/ndps|एनडिपिएस|एनडीपीएस|मादक/,'विशेष एवं स्थानीय अधिनियम','एनडीपीएस एक्ट'],[/आर्म्स|आर्मस|arms/,'विशेष एवं स्थानीय अधिनियम','आर्म्स एक्ट'],[/एससि|एसटि|sc\/?st|अजा/,'विशेष एवं स्थानीय अधिनियम','एससी/एसटी एक्ट'],[/एमव|मोटरवाहन|mvact/,'विशेष एवं स्थानीय अधिनियम','एमवी एक्ट'],[/एक्सिड|एक्सिडेन|दुर्घ|दुर्ध|accident|279|304/,'सड़क दुर्घटना','सड़क दुर्घटना'],[/अन्यएक्ट|अन्यअधिनियम/,'विशेष एवं स्थानीय अधिनियम','अन्य एक्ट'],[/अन्य|भादस|भादसं|बिएनएस|बीएनएस|bns|ipc/,'अन्य भादस / बीएनएस','अन्य भादस / बीएनएस']].map(function(x){return [new RegExp(x[0].source.split('|').map(wrK).join('|')),x[1],x[2]]});
+function wrCrime2(v){if(/^(आर्थिक अपराध|शरीर संबंधी अपराध|महिला एवं बाल अपराध|संपत्ति संबंधी अपराध|विशेष एवं स्थानीय अधिनियम|सड़क दुर्घटना|अन्य भादस \/ बीएनएस|अवर्गीकृत) — /.test(String(v||'')))return String(v);const k=wrK(v);if(!k||k==='0'||k==='sw')return 'अवर्गीकृत — जाँच हेतु';const h=WR_CR2.find(function(x){return x[0].test(k)});return h?h[1]+' — '+h[2]:'अवर्गीकृत — जाँच हेतु';}
+const WR_ST_EN=(function(){const m={};'andhrapradesh=आंध्र प्रदेश,karnataka=कर्नाटक,uttarakhand=उत्तराखण्ड,himachalpradesh=हिमाचल प्रदेश,tamilnadu=तमिलनाडु,jharkhand=झारखण्ड,assam=असम,chhattisgarh=छत्तीसगढ़,goa=गोवा,odisha=ओडिशा,arunachalpradesh=अरुणाचल प्रदेश,ladakh=लद्दाख,telangana=तेलंगाना,kerala=केरल,jammuandkashmir=जम्मू कश्मीर'.split(',').forEach(function(x){const q=x.split('=');m[q[0]]=q[1]});return m})();
 function wrCleanRows(rows){
-  const dbl=r=>r&&r.length>=14&&r[2]&&r[2]===r[3]&&r[4]===r[5]&&r[6]===r[7];
+  const dbl=function(r){return r&&r.length>=14&&r[2]&&r[2]===r[3]&&r[4]===r[5]&&r[6]===r[7]};
   const out=[rows[0]];
   for(let i=1;i<rows.length;i++){let r=rows[i].slice();
-    if(dbl(r)&&dbl(rows[i+1])){const b=rows[++i];r=[r[0],r[1]].concat([2,4,6,8,10,12].map(j=>r[j]),[2,4,6,8,10,12].map(j=>b[j]));}
+    if(dbl(r)&&dbl(rows[i+1])){const b=rows[++i];r=[r[0],r[1]].concat([2,4,6,8,10,12].map(function(j){return r[j]}),[2,4,6,8,10,12].map(function(j){return b[j]}));}
     out.push(r);}
-  const map=wrAutoDetectMap(out[0].map(h=>String(h||'')));
-  out.slice(1).forEach(r=>{['d','s','hs','hd','hst'].forEach(k=>{if(map[k]!==undefined)r[map[k]]=wrPlace(r[map[k]]);});if(map.cr!==undefined)r[map.cr]=wrCrime(r[map.cr]);});
-  return out;
+  const map=wrAutoDetectMap(out[0].map(function(h){return String(h||'')}));
+  const srcCol=map.df!==undefined?map.df:-1;
+  const seen={},res=[out[0]];
+  out.slice(1).forEach(function(r){
+    const nameV=String(map.n!==undefined?r[map.n]:'').trim(),firV=String(map.fir!==undefined?r[map.fir]:'').trim();
+    const gb=function(v){return !v||v==='0'||v==='-'};if(gb(nameV)&&gb(firV))return;
+    let en=srcCol>=0?wrPsEn(r[srcCol]):null; if(!en&&map.s!==undefined)en=wrPsEn(r[map.s]);
+    if(en&&map.s!==undefined)r[map.s]=ENG2HI_PS[en]||r[map.s];
+    ['d','hs','hd','hst'].forEach(function(k){if(map[k]!==undefined)r[map[k]]=wrPlace(r[map[k]])});if(map.hst!==undefined){const q=WR_ST_EN[wrK(r[map.hst])];if(q)r[map.hst]=q}
+    if(map.cr!==undefined)r[map.cr]=wrCrime2(r[map.cr]);
+    const key=wrK(nameV)+'|'+wrK(firV)+'|'+(en||'');
+    if(seen[key])return; seen[key]=1; res.push(r);});
+  return res;
 }
+
 function wrApplyNewRows(rows, statusEl, mode){
   mode = mode || 'replace';
   rows = wrNormRows(rows);
