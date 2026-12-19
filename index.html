@@ -2311,6 +2311,20 @@ html[data-theme="dark"] .us-bar{background:#2C3444}
   </div>
 </div>
 
+<div class="db-modal-bg" id="rm3ModalBg">
+  <div class="db-modal">
+    <h2>NEW — sasExportRM3H अपडेट करें</h2>
+    <div class="sub">पेंडिंग चालान / पेंडिंग FR का डेटा, पेंडेंसी रैंकिंग व यूनिवर्सल सर्च हेतु। पूरी जिला-फ़ाइल अपलोड करें (पुराना RM3H डेटा बदल जाएगा)।</div>
+    <div class="dropzone" onclick="document.getElementById('rm3FileInput').click()">
+      📄 यहाँ क्लिक कर फ़ाइल चुनें (.xlsx / .csv)<br>
+      <small>आवश्यक स्तंभ: FIR No.(CCTNS Format), Police Station, Fir_reg_date, FIR Case Status, Case_status-</small>
+    </div>
+    <input type="file" id="rm3FileInput" accept=".xlsx,.xls,.csv" style="display:none" onchange="handleRm3File(event)">
+    <div id="rm3UploadStatus"></div>
+    <div class="db-modal-actions"><button class="btn-ghost" onclick="closeRm3Modal()">बंद करें</button></div>
+  </div>
+</div>
+
 <div class="db-modal-bg" id="fdcModalBg">
   <div class="db-modal">
     <h2>FIR Detail-Current Status अपडेट करें</h2>
@@ -3598,6 +3612,7 @@ function reply(obj) {
       <div class="pcard-actions" style="flex-wrap:wrap;">
         <button class="btn-fill amber" onclick="openGenModal()">⟳ Generic Data अपलोड करें</button>
         <button class="btn-fill blue" onclick="openFdcModal()">⟳ Current Status अपलोड करें</button>
+        <button class="btn-fill green" onclick="openRm3Modal()">⟳ RM3H (पेंडिंग चालान/FR) अपलोड करें</button>
         <button class="btn-fill maroon" onclick="openDbModal()">⟳ SAS Export अपलोड करें</button>
         <button class="btn-fill" style="background:linear-gradient(135deg,#2E7D32,#1B5E20)" onclick="loadLiveData()">🔄 Google Sheets से पुनः सिंक करें</button>
       </div>
@@ -9998,6 +10013,20 @@ function buildSearchIndex(){
     if(FDC.circles[r[0]] && !e.circle) e.circle = FDC.circles[r[0]];
   });
 
+  // 4) NEW sasExportRM3H — कुंजी: FIR No.(CCTNS Format); पेंडिंग चालान/FR यहीं से
+  (RM3||[]).forEach(r=>{
+    const ps=r[0], {year,month}=yearMonthOf(r[1]);
+    const key=recordJoinKey(ps, r[2], r[11]) || ('rm3-'+(unkeyedSeq++));
+    const e=getOrCreate(key, ps);
+    e.sources.add('RM3H');
+    fill(e,'RM3H','fir', r[2]); fill(e,'RM3H','date', r[1]); fill(e,'RM3H','year', year); fill(e,'RM3H','month', month);
+    fill(e,'RM3H','section', (r[5]+' '+r[6]).trim()); fill(e,'RM3H','io', r[8]);
+    const lab=RM3_LABEL_HI[String(r[4]||'').trim().toLowerCase()]||'';
+    const kd=rm3Kind(r);
+    if(kd){ e.status=lab; e.statusNorm='pending'; e.srcOf.status='RM3H'; e.rm3Label=lab; }
+    else fillStatus(e,'RM3H', lab);
+  });
+
   // सभी मर्ज्ड रिकॉर्ड को अंतिम इंडेक्स सूची में बदलें
   const idx = [];
   merged.forEach((e,mk)=>{
@@ -10006,12 +10035,13 @@ function buildSearchIndex(){
     e.src = e.srcList.join(' + '); // उदा. "Generic Data + SAS Export + Current Status"
     // सुसंगत प्रदर्शन हेतु: यदि सामान्यीकृत स्थिति श्रेणी मिली है तो एक समान हिन्दी लेबल दिखाएं
     // (चालान/Chargesheet आदि किसी भी स्रोत-भाषा में हों, स्क्रीन पर एक ही रूप में दिखेंगे)
-    if(e.statusNorm && STATUS_LABEL_HI[e.statusNorm]) e.statusDisplay = STATUS_LABEL_HI[e.statusNorm];
+    if(e.rm3Label) e.statusDisplay = e.rm3Label;
+    else if(e.statusNorm && STATUS_LABEL_HI[e.statusNorm]) e.statusDisplay = STATUS_LABEL_HI[e.statusNorm];
     else e.statusDisplay = e.status;
     e.actFlags = getActFlags((e.section||'')+' '+(e.status||''));
     const catsTxt = e.cats ? Object.values(e.cats).filter(Boolean).join(' ') : '';
     const _d=String(e.date||'').slice(0,10), _dm=/^\d{4}-\d{2}-\d{2}$/.test(_d)?(_d.slice(8,10)+'/'+_d.slice(5,7)+'/'+_d.slice(0,4)+' '+_d.slice(8,10)+'-'+_d.slice(5,7)+'-'+_d.slice(0,4)):'';
-      e.blob = univNorm([e.firId||'',e.src,e.ps,e.psHi,e.circle,e.fir,e.status,e.statusDisplay,e.section,e.invBaseSection,e.io,e.infoSource,e.extra,(e.frSub?FR_SUB_LABELS[e.frSub]:''),catsTxt,_d,_dm,e.year||'',(e.month?(MONTH_NAMES_HI[e.month]||''):''),(UNIV_STATUS_SYN[e.statusNorm]||'')].join(' '));
+      e.blob = univNorm([e.firId||'',e.src,e.ps,e.psHi,e.circle,e.fir,e.status,e.statusDisplay,e.section,e.invBaseSection,e.io,e.infoSource,e.extra,(e.frSub?FR_SUB_LABELS[e.frSub]:''),catsTxt,_d,_dm,e.year||'',(e.month?(MONTH_NAMES_HI[e.month]||''):''),(UNIV_STATUS_SYN[e.statusNorm]||''),(e.rm3Label||'')].join(' '));
     idx.push(e);
   });
   return idx;
@@ -14153,6 +14183,7 @@ initSelects();
 //  जाएगा और पोर्टल स्वतः पहले से मौजूद snapshot डेटा दिखाता रहेगा — ऑफलाइन भी काम करता है)
 // ============================================================
 const SHEET_IDS = {
+  rm3h: '17pWsnQ7rC6FQgzJ5GqStBkOcMdOl7K_kIbEHvkBMjng',
   gen: '17pWsnQ7rC6FQgzJ5GqStBkOcMdOl7K_kIbEHvkBMjng',
   fdc: '17pWsnQ7rC6FQgzJ5GqStBkOcMdOl7K_kIbEHvkBMjng',
   sas: '17pWsnQ7rC6FQgzJ5GqStBkOcMdOl7K_kIbEHvkBMjng',
@@ -14161,7 +14192,7 @@ const SHEET_IDS = {
   lockedPeriods: '17pWsnQ7rC6FQgzJ5GqStBkOcMdOl7K_kIbEHvkBMjng'
 };
 // चारों एक ही Google Sheet में अलग-अलग टैब (tabs) पर हैं — टैब का नाम मायने रखता है
-const SHEET_TABS = { gen:'Generic', fdc:'FDC', sas:'SAS', wanted:'Wanted', wantedHistory:'WantedHistory', lockedPeriods:'LockedPeriods' };
+const SHEET_TABS = { rm3h:'rm3h', gen:'Generic', fdc:'FDC', sas:'SAS', wanted:'Wanted', wantedHistory:'WantedHistory', lockedPeriods:'LockedPeriods' };
 function gvizUrl(id, tabName){ return `https://docs.google.com/spreadsheets/d/${id}/gviz/tq?tqx=out:csv&sheet=${encodeURIComponent(tabName)}&headers=1&_cb=${Date.now()}`; }
 function exportUrl(id, tabName){ return `https://docs.google.com/spreadsheets/d/${id}/gviz/tq?tqx=out:csv&sheet=${encodeURIComponent(tabName)}&headers=1&_cb2=${Date.now()}_${Math.random()}`; }
 
@@ -14494,8 +14525,10 @@ async function loadLiveData(){
   if(results[1].status==='fulfilled'){ FDC = results[1].value; successCount++; } else errors['FIR Detail-Current Status'] = String(results[1].reason && results[1].reason.message || results[1].reason);
   if(results[2].status==='fulfilled'){ RAW = results[2].value; successCount++; } else errors['SAS Export'] = String(results[2].reason && results[2].reason.message || results[2].reason);
   if(results[3].status==='fulfilled'){ WANTED_DATA = results[3].value; successCount++; } else errors['वांछित अपराधी रजिस्टर'] = String(results[3].reason && results[3].reason.message || results[3].reason);
+  try{ RM3 = await fetchSheetAOA(SHEET_IDS.rm3h, SHEET_TABS.rm3h).then(parseLiveRM3); }catch(e){}   // RM3H (वैकल्पिक — न मिले तो चुपचाप छोड़ें)
   await new Promise(r=>setTimeout(r,30)); // UI को साँस लेने दें
-  try{ if(window.dkAuth) dkAuth.scopeData(); }catch(e){}   // इकाई-लॉगिन: केवल अपने थाने/वृत्त का डेटा रखें
+  try{ if(window.dkAuth) dkAuth.scopeData(); }catch(e){}
+  try{ if(window.dkAuth&&dkAuth.ses&&dkAuth.ses.role!=='admin'){ var _ok={}; dkAuth.ses.ps.forEach(function(p){_ok[String(p).toUpperCase()]=1}); RM3=RM3.filter(function(r){return _ok[r[0]]}); } }catch(e){}   // इकाई-लॉगिन: केवल अपने थाने/वृत्त का डेटा रखें
   SEARCH_IDX = null;
   for(const k in _ioRankMapCache) delete _ioRankMapCache[k]; // डेटा बदला है तो IO रैंक कैश भी रीसेट करें
   buildRecords(); // RAW ताज़ा हुआ है — dbRecords (dashboard का डेटा-स्रोत) भी दोबारा बनाना ज़रूरी है, वरना dashboard पुराना डेटा दिखाता रहता है
@@ -23545,6 +23578,89 @@ function open_(){
   o.querySelector('#dkDl').onclick=function(){var a=document.createElement('a');a.href=URL.createObjectURL(new Blob(['\ufeff<meta charset="utf-8">'+tbl(head,m)],{type:'application/vnd.ms-excel'}));a.download='pending_prakaran.xls';document.body.appendChild(a);a.click();a.remove()};
 }
 window.dkDistButton=function(){if(document.getElementById('dkDistBtn'))return;var b=document.createElement('button');b.id='dkDistBtn';b.textContent='📊 जिला सारणी व मेरे पेंडिंग';b.style.cssText='position:fixed;left:12px;bottom:84px;z-index:9000;padding:10px 14px;border:0;border-radius:22px;background:#00695c;color:#fff;font-weight:700';b.onclick=open_;document.body.appendChild(b)};
+})();
+</script>
+<script>
+/* NEW — sasExportRM3H : पेंडिंग चालान / पेंडिंग FR (पेंडेंसी रैंकिंग + यूनिवर्सल सर्च) */
+var RM3 = [];
+var RM3_HDR = ['FIR No.','Fir_reg_date','Police Station','FIR Case Status','Case_status-','Reg. Act','Reg. Section','Chargesheet Dt.','Present_ IO_NAME','Present_IO_RANK','COURT_CASE_NUM','FIR No.(CCTNS Format)'];
+function rm3Date(v){
+  if(v==null||v==='') return '';
+  if(typeof v==='number'&&v>20000&&v<80000){ var d=new Date(Math.round((v-25569)*86400000)); return d.toISOString().slice(0,10); }
+  var t=String(v).trim(), m=/^(\d{4})-(\d{2})-(\d{2})/.exec(t); if(m) return m[1]+'-'+m[2]+'-'+m[3];
+  try{ var n=normalizeDateStr(t,'dmy'); if(n) return String(n).slice(0,10); }catch(e){}
+  return '';
+}
+/* compact row: [0 ps,1 regISO,2 firNo,3 FIR Case Status,4 Case_status-,5 act,6 section,7 csDt,8 io,9 rank,10 court,11 cctnsId] */
+function parseLiveRM3(aoa){
+  if(!aoa||aoa.length<2) throw new Error('RM3H फ़ाइल खाली है');
+  var h={}; aoa[0].forEach(function(x,i){ var k=String(x==null?'':x).trim().toLowerCase().replace(/\s+/g,' '); if(!(k in h)) h[k]=i; });
+  var c=function(n){ var k=n.toLowerCase().replace(/\s+/g,' '); return (k in h)?h[k]:-1; };
+  var iId=c('FIR No.(CCTNS Format)'), iPs=c('Police Station'), iSt=c('Case_status-'), iFs=c('FIR Case Status');
+  if(iId<0||iPs<0||(iSt<0&&iFs<0)) throw new Error('RM3H प्रारूप नहीं मिला — स्तंभ चाहिए: FIR No.(CCTNS Format), Police Station, Case_status-');
+  var iNo=c('FIR No.'), iDt=c('Fir_reg_date'), iAct=c('Reg. Act'), iSec=c('Reg. Section'), iCs=c('Chargesheet Dt.'), iIo=c('Present_ IO_NAME'), iRk=c('Present_IO_RANK'), iCt=c('COURT_CASE_NUM');
+  var g=function(r,i){ return i<0||r[i]==null?'':String(r[i]).replace(/\s+/g,' ').trim(); };
+  var out=[];
+  for(var i=1;i<aoa.length;i++){ var r=aoa[i]; if(!r) continue;
+    var ps=g(r,iPs).toUpperCase(), id=g(r,iId); if(!ps||!id) continue;
+    out.push([ps, rm3Date(iDt<0?'':r[iDt]), g(r,iNo), g(r,iFs), g(r,iSt), g(r,iAct).replace(/^"|"$/g,'').slice(0,120), g(r,iSec), rm3Date(iCs<0?'':r[iCs]), g(r,iIo), g(r,iRk), g(r,iCt), id]);
+  }
+  return out;
+}
+function rm3ToAoa(rows){ return [RM3_HDR].concat(rows.map(function(r){ return [r[2],r[1],r[0],r[3],r[4],r[5],r[6],r[7],r[8],r[9],r[10],r[11]]; })); }
+function rm3Kind(r){ var t=(r[4]||r[3]||''); if(/pending\s*challan/i.test(t)) return 'pc'; if(/pending\s*fr/i.test(t)) return 'pfr'; return ''; }
+var RM3_LABEL_HI={ 'pending challan':'पेंडिंग चालान', 'pending fr':'पेंडिंग एफआर', 'challan put up in court':'चालान', 'f.r. put up in court':'एफ आर', 'under investigation':'पैडिंग अनुसंधान', 'crpc-173/8':'193(9) बीएनएसएस', 're-open':'री-ओपन' };
+function openRm3Modal(){ document.getElementById('rm3ModalBg').classList.add('show'); }
+function closeRm3Modal(){ document.getElementById('rm3ModalBg').classList.remove('show'); }
+function handleRm3File(evt){
+  var file=evt.target.files[0]; if(!file) return;
+  var st=document.getElementById('rm3UploadStatus');
+  st.innerHTML='<div class="status-msg ok">⏳ फ़ाइल पढ़ी जा रही है (बड़ी फ़ाइल में कुछ समय लगेगा)...</div>';
+  var rd=new FileReader();
+  rd.onload=function(e){ setTimeout(function(){
+    try{
+      var wb=XLSX.read(new Uint8Array(e.target.result),{type:'array',cellDates:false});
+      var aoa=XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]],{header:1,raw:true,defval:''});
+      var rows=parseLiveRM3(aoa); RM3=rows;
+      try{ if(window.dkAuth&&dkAuth.ses&&dkAuth.ses.role!=='admin'){ var ok={}; dkAuth.ses.ps.forEach(function(p){ok[String(p).toUpperCase()]=1}); RM3=RM3.filter(function(r){return ok[r[0]]}); } }catch(x){}
+      var pc=0,pf=0; rows.forEach(function(r){ var k=rm3Kind(r); if(k==='pc')pc++; else if(k==='pfr')pf++; });
+      refreshAfterDataChange();
+      st.innerHTML='<div class="status-msg ok">✅ '+rows.length.toLocaleString('en-IN')+' FIR पढ़ी गईं — पेंडिंग चालान: <b>'+pc+'</b>, पेंडिंग FR: <b>'+pf+'</b>।</div>';
+      pushSheetAndReportStatus(st,'rm3h',rm3ToAoa(rows),'replace');
+    }catch(err){ st.innerHTML='<div class="status-msg err">त्रुटि: '+(err.message||err)+'</div>'; }
+  },30); };
+  rd.onerror=function(){ st.innerHTML='<div class="status-msg err">फ़ाइल पढ़ने में त्रुटि हुई।</div>'; };
+  rd.readAsArrayBuffer(file); evt.target.value='';
+}
+/* पेंडेंसी तालिका: "पेंडेंसी %" के बाद Pending Challan | Pending FR | कुल पेंडेंसी */
+function rmAug(html, agg){
+  if(!RM3.length||!html||!agg) return html;
+  var by={}; RM3.forEach(function(r){ var k=rm3Kind(r); if(!k) return; var b=by[r[0]]||(by[r[0]]={pc:0,pfr:0}); b[k]++; });
+  var st={}, ci={}, di={pc:0,pfr:0,pend:0};
+  agg.stations.forEach(function(s){ var b=by[s.ps]||{pc:0,pfr:0}; st[s.hi]={pc:b.pc,pfr:b.pfr,pend:s.pend}; var c=ci[s.circle]||(ci[s.circle]={pc:0,pfr:0,pend:0}); c.pc+=b.pc; c.pfr+=b.pfr; c.pend+=s.pend; di.pc+=b.pc; di.pfr+=b.pfr; di.pend+=s.pend; });
+  var T=document.createElement('template'); T.innerHTML=html;
+  T.content.querySelectorAll('table').forEach(function(tb){
+    if(tb.getAttribute('data-rm')) return;
+    var hr=tb.querySelector('thead tr'); if(!hr) return;
+    var ths=[].slice.call(hr.children), pi=-1, ni=-1, circ=false;
+    ths.forEach(function(t,i){ var x=t.textContent.trim(); if(pi<0&&x.indexOf('पेंडेंसी %')===0) pi=i; if(ni<0&&/सर्किल|थाना|इकाई/.test(x)){ ni=i; circ=/सर्किल/.test(x); } });
+    if(pi<0||ni<0) return; tb.setAttribute('data-rm','1');
+    var mk=function(txt,bold){ var d=document.createElement('td'); d.textContent=txt; if(bold) d.style.fontWeight='700'; return d; };
+    var h3=['Pending Challan','Pending FR','कुल पेंडेंसी (पेंडिंग + चालान + FR)'].map(function(x){ var t=document.createElement('th'); t.textContent=x; t.className=ths[pi].className; return t; });
+    ths[pi].after.apply(ths[pi],h3);
+    [].slice.call(tb.querySelectorAll('tbody tr')).forEach(function(tr){
+      var cs=[].slice.call(tr.children); if(cs.length<ths.length||!cs[pi]) return;
+      var key=cs[ni].textContent.trim().replace(/\s+/g,' '), v=null;
+      if(/^जिला/.test(key)) v=di; else if(circ) v=ci[key]; else v=st[key];
+      var add=v?[mk(v.pc),mk(v.pfr),mk(v.pend+v.pc+v.pfr,true)]:[mk(''),mk(''),mk('')];
+      cs[pi].after.apply(cs[pi],add);
+    });
+  });
+  return T.innerHTML;
+}
+(function(){
+  var _p=pendencyTableHTML; pendencyTableHTML=function(a,y){ return rmAug(_p(a,y),a); };
+  var _t=thanaRankPendHTML; thanaRankPendHTML=function(a,y){ return rmAug(_t(a,y),a); };
 })();
 </script>
 </body>
