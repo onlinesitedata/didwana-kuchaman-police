@@ -1826,7 +1826,7 @@ html[data-theme="dark"] .us-bar{background:#2C3444}
   <button data-pg="district" onclick="adminGo('district')">📊 जिला योग (एडमिन)</button>
   <button data-pg="monitor" onclick="adminGo('monitor')">📶 सूचना मॉनिटरिंग</button>
   <button data-pg="actWatch" onclick="go('actWatch')">⚖️ आबकारी/जुआ/आर्म्स/NDPS निगरानी</button>
-  <button data-pg="seizure" onclick="go('seizure')">🍾 आबकारी/जुआ/आर्म्स मासिक बरामदगी (नया)</button>
+  <button data-pg="seizure" onclick="go('seizure')">🍾 आबकारी/जुआ/आर्म्स मासिक बरामदगी (एडमिन)</button>
   <button data-pg="sensCases" onclick="go('sensCases')">🚨 विशेष पेंडिंग प्रकरण सारणियाँ (नया)</button>
   <button data-pg="perfMonitor" onclick="adminGo('perfMonitor')">🎯 परफॉर्मेंस मॉनिटरिंग (रैंक ट्रेंड)</button>
   <button data-pg="dataQuality" onclick="adminGo('dataQuality')">🔍 डेटा गुणवत्ता जाँच</button>
@@ -1836,7 +1836,7 @@ html[data-theme="dark"] .us-bar{background:#2C3444}
   <button data-pg="crimeDisp" onclick="go('crimeDisp')">🧾 अपराध-वार निस्तारण सारणी (SC/ST, महिला आदि)</button>
   <button data-pg="asOnDate" onclick="go('asOnDate')">📅 दिनांक-अनुसार स्थिति व रैंकिंग</button>
   <button data-pg="pendency" onclick="go('pendency')">📉 पेंडेंसी रैंकिंग</button>
-  <button data-pg="mcrBook" onclick="adminGo('mcrBook')">📗 MCR Book (मासिक अपराध प्रतिवेदन)</button>
+  <button data-pg="mcrBook" onclick="go('mcrBook')">📗 MCR Book (मासिक अपराध प्रतिवेदन)</button>
   <button data-pg="univsearch" onclick="go('univsearch')">🔎 यूनिवर्सल सर्च</button>
   <button id="dkShareNavBtn" onclick="closeNav();dkShareOpen({pg:'',lock:true,restrict:true})">🔗 लिंक शेयर (लॉक/पासवर्ड सहित)</button>
   <button onclick="toggleDarkMode()" id="darkModeToggleBtn">🌙 डार्क मोड</button>
@@ -3708,10 +3708,10 @@ function reply(obj) {
 <div class="pg" id="seizure">
   <div class="banner" style="background:linear-gradient(135deg,#0F766E,#134E4A)">
     <div class="b-icon">🍾</div>
-    <h1>आबकारी · जुआ · आर्म्स — मासिक बरामदगी रिपोर्ट</h1><p>प्रकरण-वार गिरफ्तार, जप्त वाहन, बरामद माल/राशि/हथियार — थाना भरे, जिला-सारांश स्वतः</p>
+    <h1>आबकारी · जुआ · आर्म्स — मासिक बरामदगी रिपोर्ट</h1><p>प्रकरण-वार गिरफ्तार, जप्त वाहन, बरामद माल/राशि/हथियार — एडमिन भरे, जिला-सारांश स्वतः</p>
   </div>
   <div class="wrap">
-    <div class="intro" style="border-top-color:#0F766E"><b>निर्देश:</b> FIR, दिनांक, धारा व <b>प्रकरण की वर्तमान स्थिति</b> CCTNS डेटा से स्वतः आती है। थाना केवल बरामदगी का विवरण भरे और <b>"💾 सहेजें व भेजें"</b> दबाए। "सम्पूर्ण जिला" चुनने पर सभी थानों का सारांश दिखता है।</div>
+    <div class="intro" style="border-top-color:#0F766E"><b>निर्देश:</b> FIR, दिनांक, धारा व <b>प्रकरण की वर्तमान स्थिति</b> CCTNS डेटा से स्वतः आती है। यह पेज <b>केवल एडमिन</b> के लिए है — एडमिन थाना चुनकर बरामदगी का विवरण भरे और <b>"💾 सहेजें व भेजें"</b> दबाए। "सम्पूर्ण जिला" चुनने पर सभी थानों का सारांश दिखता है।</div>
     <div class="ctx-bar" style="display:flex;gap:10px;flex-wrap:wrap;align-items:flex-end;margin:12px 0">
       <div><label>थाना</label><select id="szPs" onchange="renderSeizure()"></select></div>
       <div><label>माह</label><select id="szMonth" onchange="renderSeizure()"></select></div>
@@ -6933,7 +6933,9 @@ let adminLoggedIn = false;
 let adminTargetPage = null;
 
 function adminGo(pg){
-  if(adminLoggedIn){ go(pg); return; }
+  var _da=false; try{ _da=!!(window.dkAuth&&dkAuth.ses&&dkAuth.ses.role==='admin'); }catch(e){}
+  if(pg==='settings') _da=false;   // सेटिंग्स पेज पर पासवर्ड हमेशा लगेगा
+  if(adminLoggedIn||_da){ go(pg); return; }
   adminTargetPage = pg;
   const modal = document.getElementById('admin-login-modal');
   modal.style.display = 'flex';
@@ -19242,7 +19244,7 @@ try{ initDispWordCircle(); }catch(e){}
   var OFFKEY='dkOfficerLinks';
   function offLoad(){ try{ return JSON.parse(localStorage.getItem(OFFKEY)||'{}')||{}; }catch(e){ return {}; } }
   function offStore(o){ try{ localStorage.setItem(OFFKEY,JSON.stringify(o)); }catch(e){} }
-  function rndPw(){ var c='abcdefghjkmnpqrstuvwxyz23456789',p=''; for(var i=0;i<7;i++) p+=c[Math.floor(Math.random()*c.length)]; return p; }
+  function rndPw(){ var a=new Uint32Array(1),v,t; for(var k=0;k<200;k++){ (window.crypto||window.msCrypto).getRandomValues(a); v=1000+(a[0]%9000); t=String(v); if(/^(\\d)\\1{3}$/.test(t)||'0123456789876543210'.indexOf(t)>-1||/^(\\d)(\\d)\\1\\2$/.test(t)) continue; return t; } return '4827'; }
   function rndSalt(){ return Math.random().toString(16).slice(2,10); }
   function offTok(rec){ var t={s:rec.salt,h:window.dkSha256(rec.salt+':'+rec.pw)}; if(rec.exp) t.e=rec.exp; return btoa(unescape(encodeURIComponent(JSON.stringify(t)))).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,''); }
   function offPagesQ(){
@@ -23383,8 +23385,8 @@ function dhQ4(){
 #dk-auth-overlay label.dka-rem{display:flex;align-items:center;gap:8px;font-size:12.5px;color:#5a6570;margin:2px 0 10px;text-align:left}
 #dkAuthChip{position:fixed;left:10px;bottom:10px;z-index:1400;background:#141D30;color:#fff;border-radius:999px;padding:6px 8px 6px 12px;font-size:12.5px;display:none;align-items:center;gap:8px;box-shadow:0 6px 18px rgba(0,0,0,.3);max-width:calc(100vw - 20px)}
 #dkAuthChip button{background:#B71C1C;color:#fff;border:none;border-radius:999px;padding:4px 11px;font-size:12px;font-weight:700;cursor:pointer}
-body.dk-role-thana nav button[data-pg="district"],body.dk-role-thana nav button[data-pg="monitor"],body.dk-role-thana nav button[data-pg="perfMonitor"],body.dk-role-thana nav button[data-pg="dataQuality"],body.dk-role-thana nav button[data-pg="settings"],body.dk-role-thana nav button[data-pg="mcrBook"],
-body.dk-role-circle nav button[data-pg="monitor"],body.dk-role-circle nav button[data-pg="perfMonitor"],body.dk-role-circle nav button[data-pg="dataQuality"],body.dk-role-circle nav button[data-pg="settings"],body.dk-role-circle nav button[data-pg="mcrBook"],
+body.dk-role-thana nav button[data-pg="district"],body.dk-role-thana nav button[data-pg="seizure"],body.dk-role-thana nav button[data-pg="monitor"],body.dk-role-thana nav button[data-pg="perfMonitor"],body.dk-role-thana nav button[data-pg="dataQuality"],body.dk-role-thana nav button[data-pg="settings"],body.dk-role-thana nav button[data-pg="mcrBook"],
+body.dk-role-circle nav button[data-pg="seizure"],body.dk-role-circle nav button[data-pg="monitor"],body.dk-role-circle nav button[data-pg="perfMonitor"],body.dk-role-circle nav button[data-pg="dataQuality"],body.dk-role-circle nav button[data-pg="settings"],body.dk-role-circle nav button[data-pg="mcrBook"],
 body.dk-role-thana #dkShareNavBtn,body.dk-role-circle #dkShareNavBtn{display:none!important}
 .dka-cred{width:100%;border-collapse:collapse;font-size:13px;margin-top:8px}.dka-cred th,.dka-cred td{border:1px solid var(--line,#ddd);padding:6px 8px;text-align:left}.dka-cred code{font-size:14px;font-weight:700;letter-spacing:.5px}
 </style>
@@ -23433,7 +23435,7 @@ function units(){
 }
 function unitById(id){ var u=units(); for(var i=0;i<u.length;i++) if(u[i].id===id) return u[i]; return null; }
 /* ---- पासवर्ड हैश: नमक + 10,000 बार SHA-256 (पासवर्ड कहीं सादे रूप में नहीं रखा जाता) ---- */
-function rndPw(n){ n=n||9; var a=new Uint32Array(n); (window.crypto||window.msCrypto).getRandomValues(a); var s=''; for(var i=0;i<n;i++) s+=AL[a[i]%AL.length]; return s; }
+function rndPw(n){ var a=new Uint32Array(1),v,t; for(var k=0;k<200;k++){ (window.crypto||window.msCrypto).getRandomValues(a); v=1000+(a[0]%9000); t=String(v); if(/^(\d)\1{3}$/.test(t)||'0123456789876543210'.indexOf(t)>-1||/^(\d)(\d)\1\2$/.test(t)) continue; return t; } return '4827'; }
 function rndSalt(){ var a=new Uint8Array(8); (window.crypto||window.msCrypto).getRandomValues(a); var s=''; for(var i=0;i<a.length;i++) s+=('0'+a[i].toString(16)).slice(-2); return s; }
 function hashPw(pw,salt){ var h=salt+':'+pw; for(var i=0;i<ITER;i++) h=window.dkSha256(h+salt); return h; }
 function tick(){ return new Promise(function(r){ setTimeout(r,0); }); }
@@ -23569,7 +23571,7 @@ async function genAll(){
 }
 async function resetOne(){
   var id=$('dkAuthResetUnit').value, pw=($('dkAuthResetPw').value||'').trim(), u=unitById(id); if(!u) return;
-  if(pw&&pw.length<6){ say('पासवर्ड कम से कम 6 अक्षर का रखें'); return; } if(!pw) pw=rndPw(9);
+  if(pw&&pw.length<4){ say('पासवर्ड कम से कम 4 अंक/अक्षर का रखें'); return; } if(!pw) pw=rndPw();
   var acc=localAcc()||{v:1,accounts:{}}; var s=rndSalt(); await tick(); acc.accounts[id]={s:s,h:hashPw(pw,s)};
   saveAcc(acc); lastCreds=[{id:id,label:u.label,pw:pw}]; adminRender(); credsRender(); say('✅ '+u.label.replace(/^\S+\s/,'')+' का पासवर्ड सेट हुआ');
 }
@@ -23649,10 +23651,22 @@ function open_(){
   var m=mine(),h='<button onclick="this.parentNode.remove()">✖ बंद करें</button>';
   h+='<h3>जिला पेंडेंसी</h3>'+(SN.p?'<small>'+esc(SN.pAt)+'</small>'+tbl(['थाना','कुल पेंडिंग','1 वर्ष+','173(8)/193(9)','री-ओपन'],dist(SN.p,function(a){return a})):'<p>जिला डेटा अभी नहीं मिला — लाइव सिंक के बाद दोबारा खोलें।</p>');
   h+='<h3>60/90 दिवस — पूरा जिला</h3>'+(SN.c?'<small>'+esc(SN.cAt)+'</small>'+tbl(['थाना','60: कुल','60: पेंडिंग','60: %','90: कुल','90: पेंडिंग','90: %'],dist(SN.c,function(x){return [x[60][0],x[60][3],pct(x[60]),x[90][0],x[90][3],pct(x[90])]})):'<p>जिला डेटा अभी नहीं मिला।</p>');
-  h+='<h3>आपके पेंडिंग प्रकरण ('+m.length+')</h3><button id="dkDl">📥 Excel डाउनलोड</button>';
+  h+='<h3>आपके पेंडिंग प्रकरण ('+m.length+')</h3><button id="dkDl">📥 पेंडिंग प्रकरण (Excel)</button>';
   var head=['थाना','FIR','धारा','सीमा','पेंडिंग दिन','स्थिति'];
   h+=tbl(head,m);
   var o=document.createElement('div');o.style.cssText='position:fixed;inset:0;z-index:99999;background:#fff;color:#111;overflow:auto;padding:12px';o.innerHTML=h;document.body.appendChild(o);
+  var own=dkAuth.ses.ps.map(up), pHead=['थाना','कुल पेंडिंग','1 वर्ष+','173(8)/193(9)','री-ओपन'], cHead=['थाना','60: कुल','60: पेंडिंग','60: %','90: कुल','90: पेंडिंग','90: %'];
+  function tabP(only){ var ks=Object.keys(SN.p||{}).sort().filter(function(k){return !only||own.indexOf(k)>-1}), t=[0,0,0,0], a=[pHead]; ks.forEach(function(k){ a.push([nm(k)].concat(SN.p[k])); SN.p[k].forEach(function(v,i){t[i]+=v}); }); a.push([only?'योग (मेरा क्षेत्र)':'जिला योग'].concat(t)); return a; }
+  function tabC(only){ var ks=Object.keys(SN.c||{}).sort().filter(function(k){return !only||own.indexOf(k)>-1}), tt={60:[0,0,0,0,0],90:[0,0,0,0,0]}, a=[cHead];
+    var cl=function(x){return [x[60][0],x[60][3],pct(x[60]),x[90][0],x[90][3],pct(x[90])]};
+    ks.forEach(function(k){ a.push([nm(k)].concat(cl(SN.c[k]))); [60,90].forEach(function(L){ SN.c[k][L].forEach(function(v,i){tt[L][i]+=v}); }); });
+    a.push([only?'योग (मेरा क्षेत्र)':'जिला योग'].concat(cl(tt))); return a; }
+  var wd=[22,14,14,14,14,14,14];
+  var bar=document.createElement('div'); bar.style.cssText='display:flex;gap:8px;flex-wrap:wrap;margin:8px 0';
+  bar.innerHTML='<button id="dkDlD">📥 पूरा जिला (पेंडेंसी + 60/90)</button><button id="dkDlO">📥 मेरा थाना/वृत्त (सारणी + पेंडिंग प्रकरण)</button>';
+  o.insertBefore(bar,o.children[1]||null);
+  o.querySelector('#dkDlD').onclick=function(){ exportRowsToXLSX('jila-pendency-6090.xlsx',[{name:'जिला पेंडेंसी',aoa:tabP(false),colWidths:wd,filter:true},{name:'जिला 60-90',aoa:tabC(false),colWidths:wd,filter:true}]); };
+  o.querySelector('#dkDlO').onclick=function(){ exportRowsToXLSX('mera-kshetra-pendency-6090.xlsx',[{name:'मेरा क्षेत्र पेंडेंसी',aoa:tabP(true),colWidths:wd,filter:true},{name:'मेरा क्षेत्र 60-90',aoa:tabC(true),colWidths:wd,filter:true},{name:'मेरे पेंडिंग प्रकरण',aoa:[head].concat(m.map(function(x){return x.v})),colWidths:[18,14,36,8,12,24],filter:true}]); };
   o.querySelector('#dkDl').onclick=function(){var a=document.createElement('a');a.href=URL.createObjectURL(new Blob(['\ufeff<meta charset="utf-8">'+tbl(head,m)],{type:'application/vnd.ms-excel'}));a.download='pending_prakaran.xls';document.body.appendChild(a);a.click();a.remove()};
 }
 window.dkDistButton=function(){if(document.getElementById('dkDistBtn'))return;var b=document.createElement('button');b.id='dkDistBtn';b.textContent='📊 जिला सारणी व मेरे पेंडिंग';b.style.cssText='position:fixed;left:12px;bottom:84px;z-index:9000;padding:10px 14px;border:0;border-radius:22px;background:#00695c;color:#fff;font-weight:700';b.onclick=open_;document.body.appendChild(b)};
@@ -23813,6 +23827,8 @@ function szLoadRemote(cat){
   }).catch(function(){ SZ_REMOTE[cat]=SZ_REMOTE[cat]||[]; });
 }
 function renderSeizure(){
+  var _ok=true; try{ _ok=!(window.dkAuth&&dkAuth.ses&&dkAuth.ses.role&&dkAuth.ses.role!=='admin'); }catch(e){}
+  if(!_ok){ var _h=document.getElementById('szHost'); if(_h) _h.innerHTML='<div class="status-msg err">🔒 यह पेज केवल एडमिन के लिए है।</div>'; return; }
   szInit(); var host=document.getElementById('szHost'); if(!host) return;
   var C=document.getElementById('szCat').value,P=document.getElementById('szPs').value,Y=+document.getElementById('szYear').value,M=+document.getElementById('szMonth').value,D=SZ_DEF[C];
   if(P==='ALL'){
@@ -23849,5 +23865,6 @@ function renderSeizure(){
   szTotals(C,P,Y,M);
 }
 </script>
+<script>(function(){ var d=document.createElement('div'); d.textContent='संस्करण v96'; d.style.cssText='position:fixed;right:8px;bottom:3px;font-size:10px;opacity:.55;z-index:5;pointer-events:none;color:#64748b'; document.body.appendChild(d); })();</script>
 </body>
 </html>
