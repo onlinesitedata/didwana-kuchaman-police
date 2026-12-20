@@ -23806,7 +23806,8 @@ function szXlsx(){
 function szRemoteRows(cat,ps,y,m){ var all=SZ_REMOTE[cat]||[]; return all.filter(function(r){ return r._ps===(ENG2HI_PS[ps]||ps)&&+r._y===y&&+r._m===m; }); }
 function szLoadRemote(cat){
   return fetchSheetAOA(SHEET_IDS.rm3h,'S_custom_'+cat).then(function(a){
-    var h=a[0].map(String), g=function(n){ return h.indexOf(n); }, out=[];
+    var h=(a&&a[0]?a[0]:[]).map(String), g=function(n){ return h.indexOf(n); }, out=[];
+    if(h.indexOf('Key')<0||h.indexOf('Thana')<0){ SZ_REMOTE[cat]=[]; return; }
     for(var i=1;i<a.length;i++){ var r=a[i], o={_ps:r[g('Thana')],_y:r[g('Year')],_m:r[g('Month')],ck:r[g('ck')],fir:r[g('fir')],date:r[g('date')],st:r[g('st')],sec:r[g('sec')]}; SZ_DEF[cat].f.forEach(function(x){ o[x[0]]=r[g(x[0])]; }); out.push(o); }
     SZ_REMOTE[cat]=out;
   }).catch(function(){ SZ_REMOTE[cat]=SZ_REMOTE[cat]||[]; });
@@ -23815,18 +23816,23 @@ function renderSeizure(){
   szInit(); var host=document.getElementById('szHost'); if(!host) return;
   var C=document.getElementById('szCat').value,P=document.getElementById('szPs').value,Y=+document.getElementById('szYear').value,M=+document.getElementById('szMonth').value,D=SZ_DEF[C];
   if(P==='ALL'){
-    host.innerHTML='<div class="note">⏳ सभी थानों का डेटा लोड हो रहा है…</div>';
-    szLoadRemote(C).then(function(){
-      var tot={cases:0}; D.f.forEach(function(x){ if(x[2]!=='t') tot[x[0]]=0; });
-      var body=ALL_PS_EN.map(function(p){
-        var auto=szCases(C,p,Y,M).length, rem=szRemoteRows(C,p,Y,M), s={}; D.f.forEach(function(x){ if(x[2]!=='t') s[x[0]]=0; });
-        rem.forEach(function(r){ D.f.forEach(function(x){ if(x[2]!=='t'){ var v=parseFloat(r[x[0]]); if(!isNaN(v)) s[x[0]]+=v; } }); });
-        tot.cases+=auto; D.f.forEach(function(x){ if(x[2]!=='t') tot[x[0]]+=s[x[0]]; });
-        return '<tr><td style="text-align:left">'+szEsc(ENG2HI_PS[p]||p)+'</td><td>'+auto+'</td><td>'+(rem.length?'✅ '+rem.length:'<span style="color:#B91C1C">— नहीं भरा</span>')+'</td>'+D.f.filter(function(x){return x[2]!=='t';}).map(function(x){ return '<td>'+(Math.round(s[x[0]]*100)/100)+'</td>'; }).join('')+'</tr>';
-      }).join('');
-      var heads=['थाना','कुल प्रकरण (CCTNS)','विवरण भरे गए']+''; 
-      host.innerHTML='<h3>'+D.t+' — '+SZ_MONTHS[M-1]+' '+Y+' (जिला सारांश)</h3><div style="overflow-x:auto"><table class="data-tbl"><thead><tr><th>थाना</th><th>कुल प्रकरण (CCTNS)</th><th>विवरण भरे</th>'+D.f.filter(function(x){return x[2]!=='t';}).map(function(x){return '<th>'+x[1]+'</th>';}).join('')+'</tr></thead><tbody>'+body+'<tr style="font-weight:700;background:#E6FFFA"><td style="text-align:left">जिला योग</td><td>'+tot.cases+'</td><td></td>'+D.f.filter(function(x){return x[2]!=='t';}).map(function(x){return '<td>'+(Math.round(tot[x[0]]*100)/100)+'</td>';}).join('')+'</tr></tbody></table></div><p><button class="btn-fill sm" onclick="szXlsx()">📥 सम्पूर्ण जिला — प्रकरण-वार Excel</button></p>';
-    });
+    var fnum=function(x){ return x[2]!=='t'; };
+    var draw=function(note){
+      try{
+        var tot={cases:0}, err='', nf=D.f.filter(fnum); nf.forEach(function(x){ tot[x[0]]=0; });
+        var body=ALL_PS_EN.map(function(p){
+          var auto=0; try{ auto=szCases(C,p,Y,M).length; }catch(e){ err=err||String(e.message||e); }
+          var rem=szRemoteRows(C,p,Y,M), sm={}; nf.forEach(function(x){ sm[x[0]]=0; });
+          rem.forEach(function(r){ nf.forEach(function(x){ var v=parseFloat(r[x[0]]); if(!isNaN(v)) sm[x[0]]+=v; }); });
+          tot.cases+=auto; nf.forEach(function(x){ tot[x[0]]+=sm[x[0]]; });
+          return '<tr><td style="text-align:left">'+szEsc(ENG2HI_PS[p]||p)+'</td><td>'+auto+'</td><td>'+(rem.length?'✅ '+rem.length:'<span style="color:#B91C1C">— नहीं भरा</span>')+'</td>'+nf.map(function(x){ return '<td>'+(Math.round(sm[x[0]]*100)/100)+'</td>'; }).join('')+'</tr>';
+        }).join('');
+        host.innerHTML='<h3>'+D.t+' — '+SZ_MONTHS[M-1]+' '+Y+' (जिला सारांश)</h3>'+(note?'<div class="note">'+note+'</div>':'')+(err?'<div class="status-msg err">प्रकरण-गिनती में त्रुटि: '+szEsc(err)+'</div>':'')+'<div style="overflow-x:auto"><table class="data-tbl"><thead><tr><th>थाना</th><th>कुल प्रकरण (CCTNS)</th><th>विवरण भरे</th>'+nf.map(function(x){ return '<th>'+x[1]+'</th>'; }).join('')+'</tr></thead><tbody>'+body+'<tr style="font-weight:700;background:#E6FFFA"><td style="text-align:left">जिला योग</td><td>'+tot.cases+'</td><td></td>'+nf.map(function(x){ return '<td>'+(Math.round(tot[x[0]]*100)/100)+'</td>'; }).join('')+'</tr></tbody></table></div><p><button class="btn-fill sm" onclick="szXlsx()">📥 सम्पूर्ण जिला — प्रकरण-वार Excel</button></p>';
+      }catch(e){ host.innerHTML='<div class="status-msg err">त्रुटि: '+szEsc(e.message||e)+'</div>'; }
+    };
+    draw('⏳ थानों द्वारा भरे गए बरामदगी-विवरण Sheet से लोड हो रहे हैं… (CCTNS प्रकरण-गिनती नीचे अभी दिख रही है)');
+    var tmo=new Promise(function(r){ setTimeout(r,12000); });
+    Promise.race([szLoadRemote(C),tmo]).then(function(){ draw(''); }).catch(function(){ draw(''); });
     return;
   }
   var rows=szRows(C,P,Y,M), d0='data-ps="'+szEsc(P)+'" data-cat="'+C+'" data-y="'+Y+'" data-m="'+M+'"';
