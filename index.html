@@ -9751,7 +9751,7 @@ function populateUnivFilters(){
 
   const stC={}; SEARCH_IDX.forEach(e=>{ const k=usKeyOf(e); stC[k]=(stC[k]||0)+1; });
   const oldC=SEARCH_IDX.reduce((n,e)=>n+((usIsPend(usKeyOf(e))&&(univDays(e.date)||0)>365)?1:0),0);
-  msUnivStatus = buildMultiSelect('univStatusFilter', [...US_ORDER.filter(k=>stC[k]||k==='refuse'||k==='reopen'),'old1'], univStatusSet, 'स्थिति', runUniversalSearch, k=>`${US_LBL[k]} (${k==='old1'?oldC:(stC[k]||0)})`);
+  msUnivStatus = buildMultiSelect('univStatusFilter', [...US_ORDER.filter(k=>stC[k]||k==='pc'||k==='pfr'||k==='refuse'||k==='reopen'),'old1'], univStatusSet, 'स्थिति', runUniversalSearch, k=>`${US_LBL[k]} (${k==='old1'?oldC:(k==='pc'||k==='pfr')?SEARCH_IDX.filter(e=>e.rm3Kind===k).length:(stC[k]||0)})`);
 
   populateUnivCatValueOptions();
   populateUnivPivotSelectors();
@@ -10028,7 +10028,7 @@ function getUnivFilteredPool(skipStatus){
   if(univDateFrom||univDateTo) pool = pool.filter(r=>{ const d=String(r.date||'').slice(0,10); if(!d) return false; return (!univDateFrom||d>=univDateFrom)&&(!univDateTo||d<=univDateTo); });
   if(univIoQ){ const iq=univIoQ.toLowerCase(); pool = pool.filter(r=>String(r.io||'').toLowerCase().includes(iq)); }
   if(univFirQ){ const fre=new RegExp('(^|\\D)'+univFirQ.no+'(\\D|$)'); pool = pool.filter(r=>fre.test(String(r.fir||'')) && (!univFirQ.yr || String(r.year)===univFirQ.yr || String(r.fir||'').includes(univFirQ.yr))); }
-  if(univStatusSet.size && !skipStatus) pool = pool.filter(r=>{ const k=usKeyOf(r); return univStatusSet.has(k) || (univStatusSet.has('old1') && usIsPend(k) && (univDays(r.date)||0)>365); });
+  if(univStatusSet.size && !skipStatus) pool = pool.filter(r=>{ const k=usKeyOf(r); return univStatusSet.has(k) || (r.rm3Kind && univStatusSet.has(r.rm3Kind)) || (univStatusSet.has('old1') && usIsPend(k) && (univDays(r.date)||0)>365); });
   return pool;
 }
 function univAnyFilterActive(){
