@@ -23057,8 +23057,8 @@ function dhQ4(){
 #dk-auth-overlay label.dka-rem{display:flex;align-items:center;gap:8px;font-size:12.5px;color:#5a6570;margin:2px 0 10px;text-align:left}
 #dkAuthChip{position:fixed;left:10px;bottom:10px;z-index:1400;background:#141D30;color:#fff;border-radius:999px;padding:6px 8px 6px 12px;font-size:12.5px;display:none;align-items:center;gap:8px;box-shadow:0 6px 18px rgba(0,0,0,.3);max-width:calc(100vw - 20px)}
 #dkAuthChip button{background:#B71C1C;color:#fff;border:none;border-radius:999px;padding:4px 11px;font-size:12px;font-weight:700;cursor:pointer}
-body.dk-role-thana nav button[data-pg="district"],body.dk-role-thana nav button[data-pg="seizure"],body.dk-role-thana nav button[data-pg="monitor"],body.dk-role-thana nav button[data-pg="perfMonitor"],body.dk-role-thana nav button[data-pg="dataQuality"],body.dk-role-thana nav button[data-pg="settings"],body.dk-role-thana nav button[data-pg="mcrBook"],
-body.dk-role-circle nav button[data-pg="seizure"],body.dk-role-circle nav button[data-pg="monitor"],body.dk-role-circle nav button[data-pg="perfMonitor"],body.dk-role-circle nav button[data-pg="dataQuality"],body.dk-role-circle nav button[data-pg="settings"],body.dk-role-circle nav button[data-pg="mcrBook"],
+body.dk-role-thana nav button[data-pg="district"],body.dk-role-thana nav button[data-pg="seizure"],body.dk-role-thana nav button[data-pg="monitor"],body.dk-role-thana nav button[data-pg="perfMonitor"],body.dk-role-thana nav button[data-pg="dataQuality"],body.dk-role-thana nav button[data-pg="settings"],
+body.dk-role-circle nav button[data-pg="seizure"],body.dk-role-circle nav button[data-pg="monitor"],body.dk-role-circle nav button[data-pg="perfMonitor"],body.dk-role-circle nav button[data-pg="dataQuality"],body.dk-role-circle nav button[data-pg="settings"],
 body.dk-role-thana #dkShareNavBtn,body.dk-role-circle #dkShareNavBtn{display:none!important}
 .dka-cred{width:100%;border-collapse:collapse;font-size:13px;margin-top:8px}.dka-cred th,.dka-cred td{border:1px solid var(--line,#ddd);padding:6px 8px;text-align:left}.dka-cred code{font-size:14px;font-weight:700;letter-spacing:.5px}
 </style>
@@ -23160,7 +23160,7 @@ async function submit(){
 function logout(){ try{ sessionStorage.removeItem(SS_SES); localStorage.removeItem(LS_SES); }catch(e){} location.reload(); }
 function togglePw(){ var p=$('dkAuthPw'), e=$('dkAuthEye'); if(!p) return; if(p.type==='password'){ p.type='text'; e.textContent='🙈'; } else { p.type='password'; e.textContent='👁️'; } }
 /* ---- लॉगिन के बाद: भूमिका के अनुसार पेज / डेटा / फ़ॉर्म सीमित करना ---- */
-var DENY={thana:['district','monitor','perfMonitor','dataQuality','settings','mcrBook'],circle:['monitor','perfMonitor','dataQuality','settings','mcrBook'],admin:[]};
+var DENY={thana:['district','monitor','perfMonitor','dataQuality','settings'],circle:['monitor','perfMonitor','dataQuality','settings'],admin:[]};
 function wantedOk(r){ var S=state.ses; if(!S||S.role==='admin') return true; var s=fz((r&&r.s)||''); if(!s) return false; return S.hi.some(function(h){ return s.indexOf(fz(h))>-1; })||S.ps.some(function(p){ return s.indexOf(fz(p))>-1; }); }
 function thanaOk(hi){ var S=state.ses; if(!S||S.role==='admin') return true; var z=fz(hi); return S.hi.some(function(h){ return fz(h)===z; }); }
 function shrink(){
@@ -24159,5 +24159,22 @@ function szGuardSaved(){
 #szHost tr.sz-saved td{background:#ECFDF5}
 html[data-theme="dark"] #szHost tr.sz-saved td,html[data-theme="dark"] #szHost tr.sz-empty td{color:#111}
 </style>
+<script>
+/* v122: थाना/वृत्त लॉगिन की MCR Book में इकाई के नाम से शीर्षक */
+(function(){
+  var base=window.renderMcrBook; if(typeof base!=='function') return;
+  window.renderMcrBook=function(){
+    var out=base.apply(this,arguments);
+    var S=window.dkAuth&&dkAuth.ses, a=document.getElementById('mcrBookArea');
+    if(!S||S.role==='admin'||!a) return out;
+    var u=(S.role==='circle'?'वृत्त ':'थाना ')+String(S.label).replace(/^(थाना|वृत्त)\s+|\s+(थाना|वृत्त)$/g,'');
+    var map=[['जिला मासिक अपराध प्रतिवेदन',u+' — मासिक अपराध प्रतिवेदन'],['जिला डीडवाना-कुचामन में',u+' में'],['जिला योग','इकाई योग'],['जिला औसत','इकाई औसत'],['जिले में','इकाई में'],['जिला अनुपालना','इकाई अनुपालना'],['जिला:','इकाई:']];
+    var w=document.createTreeWalker(a,NodeFilter.SHOW_TEXT), n;
+    while((n=w.nextNode())){ var t=n.nodeValue; map.forEach(function(m){ t=t.split(m[0]).join(m[1]); }); if(t!==n.nodeValue) n.nodeValue=t; }
+    a.querySelectorAll('.mcr-book-cover .mcr-k2').forEach(function(e){ if(e.textContent.trim()==='जिला'){ e.textContent='इकाई'; if(e.nextElementSibling) e.nextElementSibling.textContent=u+', डीडवाना–कुचामन'; } });
+    return out;
+  };
+})();
+</script>
 </body>
 </html>
