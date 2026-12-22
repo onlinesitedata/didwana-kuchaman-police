@@ -1,8 +1,8 @@
 /* डीडवाना-कुचामन पोर्टल — सर्विस वर्कर: ऐप-शैल कैश (दूसरी बार से तुरंत खुलना)।
    Google Sheets / Apps Script के अनुरोध कभी कैश नहीं होते — डेटा हमेशा ताज़ा आता है। */
-const CACHE = 'dk-portal-v116';
+const CACHE = 'dk-portal-v119';
 const INDEX = './index.html';
-const PRE = [INDEX, './manifest.webmanifest', './icon-192.png', './icon-512.png'];
+const PRE = [INDEX, './manifest.webmanifest', './icon-192.png', './icon-512.png', './lib-xlsx.js', './lib-jspdf.js'];
 
 self.addEventListener('install', e => {
   e.waitUntil(caches.open(CACHE).then(c => c.addAll(PRE)).then(() => self.skipWaiting()));
@@ -32,13 +32,11 @@ self.addEventListener('fetch', e => {
     e.respondWith((async () => {
       const cache = await caches.open(CACHE);
       const cached = await cache.match(INDEX);
-      // पहले नेटवर्क (1.5 सेकंड तक) — ताकि नया संस्करण तुरंत मिले; धीमा/ऑफ़लाइन हो तो कैश से
+      // कैश से तुरंत खोलें; नया संस्करण पीछे से लाकर सूचना दें
       const net = fetch(INDEX, { cache: 'no-cache' }).then(async r => {
-        if (r && r.ok) { await cache.put(INDEX, r.clone()); }
+        if (r && r.ok) { await cache.put(INDEX, r.clone()); await notifyIfChanged(cached, r); }
         return r;
       }).catch(() => null);
-      const first = await Promise.race([net, new Promise(res => setTimeout(() => res(null), 1500))]);
-      if (first && first.ok) return first;
       if (cached) { e.waitUntil(net); return cached; }
       return (await net) || Response.error();
     })());
