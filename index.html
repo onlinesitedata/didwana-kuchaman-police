@@ -10148,8 +10148,8 @@ function populateUnivFilters(){
   const catFieldKeys = ALL_CAT_FIELDS.filter(f=>catFieldCounts[f]);
   msUnivCatField = buildMultiSelect('univCatFieldFilter', catFieldKeys, univCatFieldSet, 'अपराध श्रेणी', ()=>{ populateUnivCatValueOptions(); runUniversalSearch(); }, f=>`${CHART_TITLES[f]} (${catFieldCounts[f]})`);
 
-  const stC={}; SEARCH_IDX.forEach(e=>{ const k=e.statusNorm||'other'; stC[k]=(stC[k]||0)+1; });
-  const oldC=SEARCH_IDX.reduce((n,e)=>n+((usIsPend(e.statusNorm||'other')&&(univDays(e.date)||0)>365)?1:0),0);
+  const stC={}; SEARCH_IDX.forEach(e=>{ const k=usKeyOf(e); stC[k]=(stC[k]||0)+1; });
+  const oldC=SEARCH_IDX.reduce((n,e)=>n+((usIsPend(usKeyOf(e))&&(univDays(e.date)||0)>365)?1:0),0);
   msUnivStatus = buildMultiSelect('univStatusFilter', [...US_ORDER.filter(k=>stC[k]||k==='refuse'||k==='reopen'),'old1'], univStatusSet, 'स्थिति', runUniversalSearch, k=>`${US_LBL[k]} (${k==='old1'?oldC:(stC[k]||0)})`);
 
   populateUnivCatValueOptions();
@@ -10276,7 +10276,7 @@ function univRenderDetail(){
   const secM=new Map(); for(const r of R){ for(const k of univRecKeys(r)) secM.set(k,(secM.get(k)||0)+1); }
   const sec=[...secM.entries()].sort((a,b)=>b[1]-a[1]).map(([k,v])=>['BNS '+k+(BNS_CAT[k]&&BNS_CAT[k][0]?' — '+BNS_CAT[k][0].split('|')[0]:''),v]);
   // पेंडिंग प्रकरणों की आयु
-  const pend=R.filter(r=>r.statusNorm==='pending'||r.statusNorm==='reopen'), now=Date.now(), B=[['30 दिन तक',0,30],['31–60 दिन',31,60],['61–90 दिन',61,90],['91–180 दिन',91,180],['181–365 दिन',181,365],['1 वर्ष से अधिक',366,1e9]];
+  const pend=R.filter(r=>usKeyOf(r)==='pending'||usKeyOf(r)==='reopen'), now=Date.now(), B=[['30 दिन तक',0,30],['31–60 दिन',31,60],['61–90 दिन',61,90],['91–180 दिन',91,180],['181–365 दिन',181,365],['1 वर्ष से अधिक',366,1e9]];
   const age=B.map(b=>[b[0],0]); let ageN=0; for(const r of pend){ const d=Date.parse(String(r.date||'').slice(0,10)); if(isNaN(d)) continue; const days=Math.floor((now-d)/86400000); const i=B.findIndex(b=>days>=b[1]&&days<=b[2]); if(i>-1){ age[i][1]++; ageN++; } }
   const ioBase=pend.length?pend:R, io=cnt0(ioBase,r=>r.io);
   function cnt0(arr,fn){ const m=new Map(); for(const r of arr){ const k=String(fn(r)||'').trim(); if(!k) continue; m.set(k,(m.get(k)||0)+1); } return [...m.entries()].sort((a,b)=>b[1]-a[1]); }
@@ -10420,7 +10420,7 @@ function getUnivFilteredPool(skipStatus){
   if(univDateFrom||univDateTo) pool = pool.filter(r=>{ const d=String(r.date||'').slice(0,10); if(!d) return false; return (!univDateFrom||d>=univDateFrom)&&(!univDateTo||d<=univDateTo); });
   if(univIoQ){ const iq=univIoQ.toLowerCase(); pool = pool.filter(r=>String(r.io||'').toLowerCase().includes(iq)); }
   if(univFirQ){ const fre=new RegExp('(^|\\D)'+univFirQ.no+'(\\D|$)'); pool = pool.filter(r=>fre.test(String(r.fir||'')) && (!univFirQ.yr || String(r.year)===univFirQ.yr || String(r.fir||'').includes(univFirQ.yr))); }
-  if(univStatusSet.size && !skipStatus) pool = pool.filter(r=>{ const k=r.statusNorm||'other'; return univStatusSet.has(k) || (univStatusSet.has('old1') && usIsPend(k) && (univDays(r.date)||0)>365); });
+  if(univStatusSet.size && !skipStatus) pool = pool.filter(r=>{ const k=usKeyOf(r); return univStatusSet.has(k) || (univStatusSet.has('old1') && usIsPend(k) && (univDays(r.date)||0)>365); });
   return pool;
 }
 function univAnyFilterActive(){
@@ -10668,10 +10668,10 @@ function renderUnivPage(){
 /* ============================================================
    v50 — यूनिवर्सल सर्च: स्थिति फ़िल्टर + एडवांस विश्लेषण (KPI, चार्ट, इनसाइट, Excel)
    ============================================================ */
-const US_ORDER=['chargesheet','fr','pending','reopen','1939','refuse','other'];
-const US_LBL={chargesheet:'चालान',fr:'एफ.आर.',pending:'पैडिंग अनुसंधान',reopen:'री-ओपन','1939':'193(9) बीएनएसएस',refuse:'रिफ्यूज FIR',old1:'⏳ पेंडिंग — 1 वर्ष से अधिक',other:'अन्य / अज्ञात'};
-const US_CLR={chargesheet:'#138808',fr:'#D97706',pending:'#DC2626',reopen:'#EA580C','1939':'#7C3AED',refuse:'#0EA5E9',other:'#94A3B8'};
-const usKey=r=>r.statusNorm||'other';
+const US_ORDER=['chargesheet','fr','pending','pc','pfr','reopen','1939','refuse','other'];
+const US_LBL={pc:'पेंडिंग चालान',pfr:'पेंडिंग FR',chargesheet:'चालान',fr:'एफ.आर.',pending:'पैडिंग अनुसंधान',reopen:'री-ओपन','1939':'193(9) बीएनएसएस',refuse:'रिफ्यूज FIR',old1:'⏳ पेंडिंग — 1 वर्ष से अधिक',other:'अन्य / अज्ञात'};
+const US_CLR={pc:'#CA8A04',pfr:'#92400E',chargesheet:'#138808',fr:'#D97706',pending:'#DC2626',reopen:'#EA580C','1939':'#7C3AED',refuse:'#0EA5E9',other:'#94A3B8'};
+const usKey=r=>usKeyOf(r);
 const usIsPend=k=>k==='pending'||k==='1939'||k==='reopen';
 function univStatusBadge(r){ const k=usKey(r); return `<span class="us-badge" style="--c:${US_CLR[k]}">${escHtml(r.statusDisplay||r.status||US_LBL[k])}</span>`; }
 function univDays(d){ const t=Date.parse(String(d||'').slice(0,10)); return isNaN(t)?null:Math.floor((Date.now()-t)/864e5); }
@@ -10734,6 +10734,8 @@ function univAfterSearch(){
     kpi(US_CLR.chargesheet,A.st.chargesheet||0,'चालान',pc(A.st.chargesheet||0),'chargesheet')+
     kpi(US_CLR.fr,A.st.fr||0,'एफ.आर.',pc(A.st.fr||0),'fr')+
     kpi(US_CLR.pending,(A.st.pending||0)+(A.st['1939']||0),'पेंडिंग (अनुसंधान + 193(9))',pc((A.st.pending||0)+(A.st['1939']||0)),'pending')+
+    kpi(US_CLR.pc,A.st.pc||0,'पेंडिंग चालान',pc(A.st.pc||0),'pc')+
+    kpi(US_CLR.pfr,A.st.pfr||0,'पेंडिंग FR',pc(A.st.pfr||0),'pfr')+
     kpi(US_CLR.reopen,A.st.reopen||0,'री-ओपन',pc(A.st.reopen||0),'reopen')+
     kpi(US_CLR.refuse,A.st.refuse||0,'रिफ्यूज FIR',pc(A.st.refuse||0),'refuse')+
     kpi('#0891B2',pc(disp),'निस्तारण दर','चालान + एफ.आर.')+
@@ -24025,7 +24027,7 @@ function szCountMulti(){
       (all.length?'':'<div class="note">चुने हुए थाना/अवधि में CCTNS डेटा में कोई प्रकरण नहीं मिला। हाथ से जोड़ने हेतु \"➕ प्रकरण जोड़ें\" दबाएँ।</div>')+
       '<div style="overflow:auto;max-height:70vh"><table class="data-tbl"><thead><tr>'+th+'</tr></thead><tbody>'+tr+tot+'</tbody></table></div>'+
       '<p style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn-fill sm" onclick="szSave()">💾 सहेजें व भेजें'+(isAll?' (सभी थाने)':'')+(isYr?' (सम्पूर्ण वर्ष)':'')+'</button><button class="btn-fill sm" style="background:#475569" onclick="szAdd()">➕ प्रकरण जोड़ें</button><button class="btn-fill sm" style="background:#1B5E20" onclick="szXlsx()">📥 Excel (प्रकरण-वार)</button><button class="btn-fill sm" style="background:#B91C1C" onclick="szClearAll()">🧹 इस अवधि का भरा डेटा मिटाएँ</button></p><div id="szStatus"></div>';
-    szTotalsMulti(C,P,Y,M); szCountMulti(); szPrefillFromSheet(C,P,Y,M);
+    szTotalsMulti(C,P,Y,M); szCountMulti(); szGuardSaved(); szPrefillFromSheet(C,P,Y,M);
   };
 
   szSet=function(inp){
@@ -24050,7 +24052,7 @@ function szCountMulti(){
   szSave=function(){
     if(!szMulti()) return _save();
     var c=szCtx(), C=c.C, Y=c.Y, st=document.getElementById('szStatus'), nCombo=0, nRows=0;
-    try{
+    try{ szMonList(c.M).forEach(function(mo){ szPsList(c.P).forEach(function(P){ szMarkSaved(C,P,Y,mo); }); });
       szMonList(c.M).forEach(function(mo){ szPsList(c.P).forEach(function(P){
         var all=szRows(C,P,Y,mo); if(!all.length) return;
         var rows=all.filter(function(r){ return szIsFilled(C,r); }).map(function(r){ var o={ck:r.ck,fir:r.fir,date:r.date,st:r.st,sec:r.sec,dsec:r.dsec||'',f325:r.f325?'1':''}; SZ_DEF[C].f.forEach(function(x){ o[x[0]]=r[x[0]]; }); return o; });
@@ -24068,8 +24070,8 @@ function szCountMulti(){
       need.forEach(function(pm){
         var p=pm[0], mo=pm[1]; if(localStorage.getItem(szKey(C,p,Y,mo))!==null) return;
         var rows=(SZ_REMOTE[C]||[]).filter(function(r){ return r.ps===p&&r._y===Y&&r._m===mo; }); if(!rows.length) return;
-        var d={vals:{},extra:[]};
-        rows.forEach(function(r){ var v={}; SZ_DEF[C].f.forEach(function(x){ if(r[x[0]]!==undefined&&r[x[0]]!=='') v[x[0]]=r[x[0]]; }); d.vals[r.ck]=v; if(String(r.sec)==='(हाथ से जोड़ा गया)') d.extra.push({ck:r.ck,fir:r.fir,date:''}); });
+        var d={vals:{},extra:[],saved:{}};
+        rows.forEach(function(r){ var v={}; SZ_DEF[C].f.forEach(function(x){ if(r[x[0]]!==undefined&&r[x[0]]!=='') v[x[0]]=r[x[0]]; }); d.vals[r.ck]=v; d.saved[r.ck]=1; if(String(r.sec)==='(हाथ से जोड़ा गया)') d.extra.push({ck:r.ck,fir:r.fir,date:''}); });
         try{ localStorage.setItem(szKey(C,p,Y,mo),JSON.stringify(d)); n+=rows.length; }catch(e){}
       });
       if(!n) return;
@@ -24091,7 +24093,7 @@ function szN(s){ return String(s==null?'':s).normalize('NFD').replace(/\u093C/g,
 function szSendCombo(C,P,Y,mo,force){
   var all=szRows(C,P,Y,mo); if(!all.length&&!force) return 0;
   var rows=all.filter(function(r){ return szIsFilled(C,r); }).map(function(r){ var o={ck:r.ck,fir:r.fir,date:r.date,st:r.st,sec:r.sec,dsec:r.dsec||'',f325:r.f325?'1':''}; SZ_DEF[C].f.forEach(function(x){ o[x[0]]=r[x[0]]; }); return o; });
-  mirrorSoochnaToSheet('bardagi|'+C+'|'+P+'|'+Y+'|'+mo,'custom',C,szPsName(P),String(Y),String(mo),SZ_MONTHS[mo-1],{rows:rows}); return rows.length;
+  szMarkSaved(C,P,Y,mo); mirrorSoochnaToSheet('bardagi|'+C+'|'+P+'|'+Y+'|'+mo,'custom',C,szPsName(P),String(Y),String(mo),SZ_MONTHS[mo-1],{rows:rows}); return rows.length;
 }
 var SZ_TPL_HEAD=['थाना','माह','वर्ष','प्रकरण (FIR)','दिनांक','दर्ज धारा','चालान धारा','उप-श्रेणी (SAS)','अनुसंधान अधिकारी','रैंक','प्रकरण की स्थिति','निस्तारण दिनांक'];
 var SZ_TPL_KEY=['KEY (न बदलें)','CAT (न बदलें)','PS (न बदलें)','MO (न बदलें)'];
@@ -24178,7 +24180,7 @@ var SZ_MINLIST=['मिट्टी','पत्थर / गिट्टी','ब
 function szDelRow(btn){
   var c=szCtx(), P=btn.getAttribute('data-ps'), mo=+btn.getAttribute('data-m'), ck=btn.getAttribute('data-ck'), manual=/\|manual$/.test(ck);
   if(!confirm(manual?'यह हाथ से जोड़ा गया प्रकरण पूरी तरह हटा दिया जाएगा। जारी रखें?':'इस प्रकरण का भरा हुआ जप्ती विवरण मिटा दिया जाएगा (CCTNS का प्रकरण सूची में बना रहेगा)। जारी रखें?')) return;
-  var d=szLoad(c.C,P,c.Y,mo); delete d.vals[ck]; d.extra=(d.extra||[]).filter(function(e){ return e.ck!==ck; });
+  var d=szLoad(c.C,P,c.Y,mo); delete d.vals[ck]; if(d.saved) delete d.saved[ck]; d.extra=(d.extra||[]).filter(function(e){ return e.ck!==ck; });
   try{ localStorage.setItem(szKey(c.C,P,c.Y,mo),JSON.stringify(d)); }catch(e){}
   szSendCombo(c.C,P,c.Y,mo,true); renderSeizure();
   var st=document.getElementById('szStatus'); if(st) st.innerHTML='<div class="status-msg ok">🗑️ प्रविष्टि हटा दी गई और Sheet पर भी अपडेट की गई।</div>';
@@ -24481,5 +24483,37 @@ mkCctnsCounts=function(thana,year,month){
   return out;
 };
 </script>
+<script>
+/* ===== v114 — यूनिवर्सल सर्च: पेंडिंग चालान/FR पेंडिंग में नहीं · सहेजे प्रकरण पर पुनः-अपडेट चेतावनी ===== */
+function usKeyOf(r){ if(r.rm3Kind) return (r.fdcStN==='chargesheet'||r.fdcStN==='fr')?r.fdcStN:(r.rm3Kind==='pc'?'pc':'pfr'); return r.statusNorm||'other'; }
+var SZ_UNLOCK={};
+function szMarkSaved(C,P,Y,mo){
+  var d=szLoad(C,P,Y,mo), any=false; d.saved=d.saved||{};
+  Object.keys(d.vals||{}).forEach(function(ck){ var v=d.vals[ck]; if(Object.keys(v).some(function(f){ return String(v[f])!==''; })){ d.saved[ck]=1; delete SZ_UNLOCK[szKey(C,P,Y,mo)+'#'+ck]; any=true; } });
+  if(any) try{ localStorage.setItem(szKey(C,P,Y,mo),JSON.stringify(d)); }catch(e){}
+  setTimeout(szGuardSaved,0);
+}
+function szSavedKey(el){
+  var C=el.getAttribute('data-cat'), P=el.getAttribute('data-ps'), Y=+el.getAttribute('data-y'), mo=+el.getAttribute('data-m'), ck=el.getAttribute('data-ck');
+  var d=szLoad(C,P,Y,mo); return (d.saved&&d.saved[ck])?szKey(C,P,Y,mo)+'#'+ck:'';
+}
+function szGuardSaved(){
+  var h=document.getElementById('szHost'); if(!h) return;
+  h.querySelectorAll('tr.sz-row').forEach(function(tr){ var el=tr.querySelector('[data-f]'); if(!el) return; var on=!!szSavedKey(el); tr.classList.toggle('sz-saved',on); tr.title=on?'✅ सहेजा जा चुका है — बदलने पर चेतावनी आएगी':''; });
+  if(h.getAttribute('data-guard')) return; h.setAttribute('data-guard','1');
+  h.addEventListener('focusin',function(ev){
+    var el=ev.target; if(!el.getAttribute||!el.getAttribute('data-f')) return;
+    var k=szSavedKey(el); if(!k||SZ_UNLOCK[k]) return;
+    el.blur();
+    setTimeout(function(){ if(confirm('⚠️ इस प्रकरण का जप्ती विवरण पहले ही सहेजा जा चुका है।\nक्या आप इसे पुनः अपडेट करना चाहते हैं?')){ SZ_UNLOCK[k]=1; el.focus(); } },0);
+  });
+}
+</script>
+<style>
+.data-tbl{overflow:visible!important}
+#szHost thead th{position:sticky!important;top:0;z-index:5}
+#szHost tr.sz-saved td{background:#ECFDF5}
+html[data-theme="dark"] #szHost tr.sz-saved td,html[data-theme="dark"] #szHost tr.sz-empty td{color:#111}
+</style>
 </body>
 </html>
