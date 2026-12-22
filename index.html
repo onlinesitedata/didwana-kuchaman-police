@@ -9087,6 +9087,9 @@ function thanaRankPendHTML(agg,targetYear){
     h+=`<tr class="${cls}"><td>${trkRank(s.rank)}</td><td class="nm"><b>${s.hi}</b></td><td><b>${s.pend}</b></td><td>${s.ui}</td><td style="font-weight:700;color:#B91C1C;">${s.uiOld}</td><td>${s.c173193}</td><td>${s.reopen}</td><td>${s.regTarget}</td>`
       +`<td${pctCellStyle(pendencyAbsColor(s.pct))}><b>${s.pct.toFixed(2)} %</b>${trkBar(s.pct,barCol(s.pct))}</td></tr>`;
   });
+  agg.circles.forEach(c=>{
+    h+=`<tr class="yog-row" style="background:#e8f4ea;"><td>${rankBadge(c.rank)}</td><td class="nm"><b>${c.circle} — सर्किल योग</b></td><td><b>${c.pend}</b></td><td>${c.ui}</td><td>${c.uiOld}</td><td>${c.c173193}</td><td>${c.reopen}</td><td>${c.regTarget}</td><td><b>${c.pct.toFixed(2)} %</b></td></tr>`;
+  });
   h+=distRowPend(agg,targetYear,'trk');
   h+=`</tbody></table></div>`;
   h+=`<div class="trk-note">हरी पट्टी = सबसे कम पेंडेंसी वाले 3 थाने, लाल पट्टी = सुधार हेतु अंतिम 3 थाने। पेंडेंसी % = कुल पेंडिंग ÷ वर्ष ${targetYear} में दर्ज प्रकरण (100% से अधिक संभव, क्योंकि पुराने वर्षों के प्रकरण भी लंबित हैं)।${none.length?' वर्ष '+targetYear+' में कोई दर्ज प्रकरण न होने से रैंक से बाहर: '+none.map(s=>s.hi).join(', ')+'।':''}</div>`;
@@ -10329,7 +10332,10 @@ function renderUnivPivot(){
   let h = `<div style="overflow-x:auto;"><table class="data-tbl univ-pivot-tbl"><thead><tr><th class="upv-rowlabel">${UNIV_PIVOT_DIMS.find(d=>d.key===rowKey)?.label||'पंक्ति'}</th>`;
   p.colSet.forEach(c=>{ h+=`<th>${c}</th>`; });
   h += `<th class="upv-total">कुल</th></tr></thead><tbody>`;
-  p.rowSet.forEach((rv,ri)=>{
+  const circleOf=rv=>{ for(const cv of p.colSet){ const x=(p.cellRecords[rv+'|||'+cv]||[])[0]; if(x) return x.circle||'अन्य'; } return 'अन्य'; };
+  let order=p.rowSet.map((rv,ri)=>({rv,ri,c:rowKey==='psHi'?circleOf(rv):''}));
+  if(rowKey==='psHi') order.sort((a,b)=>String(a.c).localeCompare(String(b.c),'hi'));
+  order.forEach(({rv,ri,c},n)=>{
     h += `<tr><td class="upv-rowlabel">${rv}</td>`;
     p.colSet.forEach((cv,ci)=>{
       const val = p.grid[rv+'|||'+cv]||0;
@@ -10342,6 +10348,10 @@ function renderUnivPivot(){
       h += `<td${styleAttr}${clickAttr}>${val||'-'}</td>`;
     });
     h += `<td class="upv-total">${p.rowTotals[rv]||0}</td></tr>`;
+    if(rowKey==='psHi' && (!order[n+1] || order[n+1].c!==c)){
+      const g=order.filter(o=>o.c===c), sum=f=>g.reduce((t,o)=>t+(f(o.rv)||0),0);
+      h += `<tr><td class="upv-total upv-rowlabel">${c} — सर्किल योग</td>`+p.colSet.map(cv=>`<td class="upv-total">${sum(r=>p.grid[r+'|||'+cv])}</td>`).join('')+`<td class="upv-total">${sum(r=>p.rowTotals[r])}</td></tr>`;
+    }
   });
   h += `<tr><td class="upv-total upv-rowlabel">कुल</td>`;
   p.colSet.forEach(cv=>{ h += `<td class="upv-total">${p.colTotals[cv]||0}</td>`; });
@@ -10511,7 +10521,7 @@ function matchUnivScope(r, scope, q){
   }
 }
 // "FIR 363" / "धारा 363" जैसे उपसर्ग-युक्त प्रश्न: उपसर्ग हटाकर मान निकालना (सुझाव-सूची व खोज दोनों में एक-सा व्यवहार)
-const UNIV_FIR_PREFIX = /^(fir|एफ\s*\.?\s*आई\s*\.?\s*आर\s*\.?|प्रकरण(?:\s*(?:सं(?:ख्या)?|नंबर|नं\.?))?)\s*[:.\-]?\s*(.+)$/i;
+const UNIV_FIR_PREFIX = /^(fir|एफ\s*\.?\s*आई\s*\.?\s*आर\s*\.?|प्रकरण(?:\s*(?:सं?(?:ख्या)?|नं?बर|नं?\.?))?)\s*[:.\-]?\s*(.+)$/i;
 const UNIV_SEC_PREFIX = /^(धारा|dhara|u\/s|section|sec)\s*[:.\-]?\s*(.+)$/i;
 function univSplitPrefix(q){ let m=q.match(UNIV_FIR_PREFIX); if(m&&m[2].trim()) return {scope:'fir',val:m[2].trim()}; m=q.match(UNIV_SEC_PREFIX); if(m&&m[2].trim()) return {scope:'section',val:m[2].trim()}; return {scope:null,val:q}; }
 function univScopeQuery(scope,q){ const sp=univSplitPrefix(q); return (sp.scope&&sp.scope===scope)?sp.val:q; }
@@ -10534,7 +10544,7 @@ function onUnivSearchFocus(){ buildUnivSuggestions(); }   // फ़ोकस प
 function onUnivSearchInput(){
   univDetailOn=false;
   univActiveScope = null; // टाइप करते समय पुराना जबरन-स्कोप हटाएं
-  clearTimeout(window._univSugT); window._univSugT=setTimeout(()=>buildUnivSuggestions(),(SEARCH_IDX&&SEARCH_IDX.length>25000)?220:90);   // तेज़ टाइपिंग में हर अक्षर पर भारी गणना नहीं
+  clearTimeout(window._univSugT); window._univSugT=setTimeout(()=>buildUnivSuggestions(),(SEARCH_IDX&&SEARCH_IDX.length>25000)?450:320);   // तेज़ टाइपिंग में हर अक्षर पर भारी गणना नहीं
   debouncedUnivSearch();
 }
 function runUniversalSearch(){
@@ -10682,12 +10692,12 @@ function univSetStatus(k){
 }
 // खोज-शब्द + फ़िल्टर का परिणाम (स्थिति-फ़िल्टर को चाहें तो छोड़कर) — चिप-गणना हेतु
 function univSearchPool(skipStatus){
-  const q=document.getElementById('univSearchInput').value.trim().toLowerCase();
+  const q=univNorm(document.getElementById('univSearchInput').value);
   const pool=getUnivFilteredPool(skipStatus);
   if(q.length<2) return pool;
   if(univActiveScope && univActiveScope!=='all') return pool.filter(r=>matchUnivScope(r,univActiveScope,q));
   let m;
-  const fr=/^(fir|एफ\s*\.?\s*आई\s*\.?\s*आर\s*\.?|प्रकरण(?:\s*(?:सं(?:ख्या)?|नंबर|नं\.?))?)\s*[:.\-]?\s*(.+)$/i;
+  const fr=/^(fir|एफ\s*\.?\s*आई\s*\.?\s*आर\s*\.?|प्रकरण(?:\s*(?:सं?(?:ख्या)?|नं?बर|नं?\.?))?)\s*[:.\-]?\s*(.+)$/i;
   const sc=/^(धारा|dhara|u\/s|section|sec)\s*[:.\-]?\s*(.+)$/i;
   if((m=q.match(fr)) && m[2].trim()) return pool.filter(r=>matchUnivScope(r,'fir',m[2].trim()));
   if((m=q.match(sc)) && m[2].trim()) return pool.filter(r=>matchUnivScope(r,'section',m[2].trim()));
@@ -10761,7 +10771,7 @@ function univAfterSearch(){
   box.innerHTML=h;
 }
 const _runUnivCore=runUniversalSearch;
-runUniversalSearch=function(){ _runUnivCore(); try{ univAfterSearch(); }catch(e){ console.error('विश्लेषण त्रुटि',e); } };
+runUniversalSearch=function(){ _runUnivCore(); clearTimeout(window._univAfterT); window._univAfterT=setTimeout(()=>{ try{ univAfterSearch(); }catch(e){ console.error('विश्लेषण त्रुटि',e); } },200); };
 
 function downloadUnivExcel(){
   const R=univResultsFull&&univResultsFull.length?univResultsFull:null;
@@ -11705,7 +11715,7 @@ function univRestorePrefs(){ if(_prefsDone) return; _prefsDone=true; try{ const 
 // ---- त्रुटि-सुरक्षा, अनुकूली डिबाउंस, शॉर्टकट, मेन्यू ----
 const _rus=runUniversalSearch;
 runUniversalSearch=function(){ try{ _rus(); }catch(e){ console.error(e); const b=document.getElementById('univSearchResults'); if(b) b.innerHTML='<div class="us-err">⚠️ खोज में त्रुटि: '+escHtml(e.message||String(e))+' — फ़िल्टर हटाकर दोबारा प्रयास करें।</div>'; } };
-debouncedUnivSearch=function(){ clearTimeout(univSearchDebounceTimer); univSearchDebounceTimer=setTimeout(()=>runUniversalSearch(),(SEARCH_IDX&&SEARCH_IDX.length>25000)?260:150); };
+debouncedUnivSearch=function(){ clearTimeout(univSearchDebounceTimer); univSearchDebounceTimer=setTimeout(()=>runUniversalSearch(),(SEARCH_IDX&&SEARCH_IDX.length>25000)?350:250); };
 document.addEventListener('keydown',e=>{
   const pg=document.getElementById('univsearch'); if(!pg||pg.offsetParent===null) return;
   const tag=(e.target.tagName||'').toLowerCase(), typing=tag==='input'||tag==='textarea'||tag==='select';
@@ -11714,6 +11724,29 @@ document.addEventListener('keydown',e=>{
 });
 document.addEventListener('click',e=>{ document.querySelectorAll('.us-menu[open]').forEach(m=>{ if(!m.contains(e.target)) m.removeAttribute('open'); }); });
 function univMenu(js){ document.querySelectorAll('.us-menu[open]').forEach(m=>m.removeAttribute('open')); js(); }
+/* v115: पिवट बाद में बने; शून्य परिणाम पर सहायता */
+const _rpv=renderUnivPivot;
+renderUnivPivot=function(){ clearTimeout(window._univPvT); window._univPvT=setTimeout(_rpv,300); };
+const UNIV_FILLER=new Set(['थाना','थाने','पुलिस','में','का','की','के','से','प्रकरण','मुकदमा','मुकदमे','केस','सूची','धारा','वाले','ps','case'].map(univNorm));
+const _rus2=runUniversalSearch;
+runUniversalSearch=function(){
+  _rus2();
+  const q=univNorm(document.getElementById('univSearchInput').value), box=document.getElementById('univSearchResults');
+  if(q.length<2||univResultsFull.length||!box) return;
+  const w=q.split(' '), k=w.filter(x=>!UNIV_FILLER.has(x));
+  if(k.length&&k.length<w.length){
+    const r=getUnivFilteredPool().filter(x=>univSmartAll(x,k.join(' ')));
+    if(r.length){ univResultsFull=r; univPage=0; renderUnivPage(); renderUnivPivot(); return; }
+  }
+  if(univAnyFilterActive()||univActiveScope){
+    const n=(SEARCH_IDX||[]).filter(x=>univSmartAll(x,q)).length;
+    if(n) box.innerHTML='<div class="us-hint">⚠️ चुने हुए फ़िल्टर के कारण कोई परिणाम नहीं दिख रहा। बिना फ़िल्टर <b>'+n+'</b> प्रकरण हैं। <button type="button" class="us-rc" onclick="univSearchAll()">फ़िल्टर हटाकर देखें</button></div>';
+  }
+};
+function univSearchAll(){
+  const i=document.getElementById('univSearchInput'), v=i.value;
+  clearAllUnivFilters(); i.value=v; univActiveScope=null; runUniversalSearch();
+}
 if(window.requestIdleCallback) setTimeout(()=>requestIdleCallback(()=>{ try{ if(SEARCH_IDX&&SEARCH_IDX.length) univKeyIndex(); }catch(e){} },{timeout:4000}),3000);
 
 // hook new pages into nav
