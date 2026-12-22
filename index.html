@@ -8688,9 +8688,6 @@ function thanaRankPendHTML(agg,targetYear){
     h+=`<tr class="${cls}"><td>${trkRank(s.rank)}</td><td class="nm"><b>${s.hi}</b></td><td><b>${s.pend}</b></td><td>${s.ui}</td><td style="font-weight:700;color:#B91C1C;">${s.uiOld}</td><td>${s.c173193}</td><td>${s.reopen}</td><td>${s.regTarget}</td>`
       +`<td${pctCellStyle(pendencyAbsColor(s.pct))}><b>${s.pct.toFixed(2)} %</b>${trkBar(s.pct,barCol(s.pct))}</td></tr>`;
   });
-  agg.circles.forEach(c=>{
-    h+=`<tr class="yog-row" style="background:#e8f4ea;"><td>${rankBadge(c.rank)}</td><td class="nm"><b>${c.circle} — सर्किल योग</b></td><td><b>${c.pend}</b></td><td>${c.ui}</td><td>${c.uiOld}</td><td>${c.c173193}</td><td>${c.reopen}</td><td>${c.regTarget}</td><td><b>${c.pct.toFixed(2)} %</b></td></tr>`;
-  });
   h+=distRowPend(agg,targetYear,'trk');
   h+=`</tbody></table></div>`;
   h+=`<div class="trk-note">हरी पट्टी = सबसे कम पेंडेंसी वाले 3 थाने, लाल पट्टी = सुधार हेतु अंतिम 3 थाने। पेंडेंसी % = कुल पेंडिंग ÷ वर्ष ${targetYear} में दर्ज प्रकरण (100% से अधिक संभव, क्योंकि पुराने वर्षों के प्रकरण भी लंबित हैं)।${none.length?' वर्ष '+targetYear+' में कोई दर्ज प्रकरण न होने से रैंक से बाहर: '+none.map(s=>s.hi).join(', ')+'।':''}</div>`;
@@ -19243,11 +19240,11 @@ try{ initDispWordCircle(); }catch(e){}
       var si=secInfo(t), cl=t.cloneNode(true); cl.removeAttribute('class'); cl.className='at';
       /* सारणी 1 व 2 — पहले पेज पर (KPI के साथ, सघन); सारणी 3 — नए (दूसरे) पेज पर */
       return '<div class="sec">'+esc(si.ttl)+'</div>'+si.pod+cl.outerHTML; });
-    var secs='<div class="p1">'+k+secs.slice(0,2).join('')+'</div>'+(secs.length>2?'<div class="pb p2">'+secs.slice(2).join('')+'</div>':'');
-    var nt=cfg.note(tb);
+    var nt=cfg.note(tb), ntHtml=nt?'<div class="nt">📝 '+esc(nt)+'</div>':'', p1Note=cfg.hostId==='pendTable';
+    var secs='<div class="p1">'+k+secs.slice(0,2).join('')+(p1Note?ntHtml:'')+'</div>'+(secs.length>2?'<div class="pb p2">'+secs.slice(2).join('')+'</div>':'');
     var dt=new Date().toLocaleDateString('hi-IN',{day:'numeric',month:'long',year:'numeric'});
     var html='<div class="p1"><div class="tri"></div><div class="hd"><h1>🏛️ '+esc(cfg.title)+'</h1><p>राजस्थान पुलिस · जिला पुलिस अधीक्षक कार्यालय, डीडवाना-कुचामन · सांख्यिकी शाखा | दिनांक: '+dt+' | 🔒 केवल पुलिस उपयोग हेतु</p></div></div>'+secs+
-      (cfg.legend||'')+(nt?'<div class="nt">📝 '+esc(nt)+'</div>':'')+
+      (cfg.legend||'')+(p1Note?'':ntHtml)+
       '<div class="ft">यह रिपोर्ट मनोज कुमार सारण, सांख्यिकी शाखा, कार्यालय पुलिस अधीक्षक, जिला डीडवाना-कुचामन द्वारा तैयार की गई। '+esc(cfg.foot)+'</div>';
     if(typeof resolvePrintVarsHTML==='function') html=resolvePrintVarsHTML(html);
     var w=window.open('','_blank'); if(!w){ toast('⚠️ पॉप-अप ब्लॉक हो गया — कृपया इस साइट के लिए पॉप-अप की अनुमति दें'); return; }
@@ -19270,6 +19267,7 @@ try{ initDispWordCircle(); }catch(e){}
       '.at tbody tr:nth-child(even) td{background:#F7F9FC}.at tr.yog-row td{background:#E8F4EA !important;font-weight:700}.at tr.dist-row td{background:#DCEBFF !important;border-top:2px solid #1E2A45}'+
       '.at thead{display:table-header-group}.at tr{page-break-inside:avoid}'+
       '.nt{margin:14px 12px 6px;padding:10px 12px;border:1.5px solid #B45309;background:#FFFBEB;border-radius:10px;font-size:11.5px;line-height:1.65}'+
+      '.p1 .nt{margin:6px 12px 0;padding:6px 10px;font-size:9.5px;line-height:1.5;page-break-inside:avoid}'+
       '.ft{margin:8px 12px 10px;font-size:9.5px;color:#64748B;text-align:center}'+
       '@page{size:A4 portrait;margin:9mm}</style></head><body>'+html+'</body></html>');
     w.document.close(); toast('🖨️ प्रिंट विंडो खुल रही है — डेस्टिनेशन में "Save as PDF" चुनें'); setTimeout(function(){ w.focus(); w.print(); },500);
