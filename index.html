@@ -3150,7 +3150,7 @@ html[data-theme="dark"] .us-bar{background:#2C3444}
       <b>निर्देश:</b> पहले नीचे <b>थाना, वर्ष और माह</b> चुनें, फिर संबंधित प्रारूप में <b>"📝 डेटा भरें"</b> दबाएँ — टेबल मोबाइल फोन व कंप्यूटर दोनों से आसानी से भरी जा सकती है। सफ़ेद खाने भरें, <b>हरे रंग के खाने</b> (योग/शेष) अपने-आप जुड़ते हैं। भरने के बाद <b>"💾 सेव करें"</b> जरूर दबाएँ।
     </div>
 
-    <div id="mk-cc"></div>
+    <div style="margin:0 0 14px;padding:12px;border:2px solid #128C7E;border-radius:12px"><b>🚗 वाहन निस्तारण — एक प्रविष्टि, सभी प्रारूप</b><p style="margin:4px 0 8px;font-size:12.5px">ऊपर थाना, वर्ष, माह चुनें।</p><div style="display:flex;gap:6px;flex-wrap:wrap"><button class="btn-fill sm" onclick="vhOpen()">📝 एक प्रविष्टि</button><button class="btn-fill sm" onclick="vhShow(0)">जनरल इंश्योरेंस</button><button class="btn-fill sm" onclick="vhShow(1)">प्रपत्र-अ</button><button class="btn-fill sm" onclick="vhShow(2)">प्रपत्र-ब</button><button class="btn-fill sm" onclick="vhShow(3)">प्रपत्र-स</button><button class="btn-fill sm" onclick="vhXlsx()">📥 चारों Excel में</button></div><div id="vhHost"></div></div><div id="mk-cc"></div>
 
     <div class="pcard" style="--ca:#128C7E;margin-bottom:14px">
       <div class="pcard-head"><div class="pcard-icon">🔗</div><span class="pcard-badge" style="background:#e7f7f2;color:#128C7E">थानों को लिंक भेजें</span></div>
@@ -3749,10 +3749,11 @@ function reply(obj) {
   </div>
   <div class="wrap">
     <div class="intro" style="border-top-color:#8B1A1A">
-      <b>निर्देश:</b> तीनों फाइलें (FIR Current Status, SAS Export, Generic) FIR कोड से जोड़कर, प्रत्येक FIR की <b>ताज़ा स्थिति</b> (FIR Current Status को प्राथमिकता) के आधार पर सारणियाँ स्वतः बनती हैं। अनुसंधान अधिकारी का नाम केवल Generic फाइल में उपलब्ध है — जिन FIR का Generic में रिकॉर्ड नहीं, उनमें "—" दिखेगा। <b>ऊपर "पेंडिंग अवधि" फ़िल्टर</b> से 2 माह / 6 माह / 1 / 2 / 3 / 5 वर्ष से अधिक अवधि चुनने पर सभी सारणियाँ उसी अवधि के अनुसार बदल जाती हैं। सारणी 4 में वे FIR नहीं गिनी जातीं जिनमें 467/468 भा.द.सं. या 336(3)/338 बी.एन.एस. भी है।
+      <b>निर्देश:</b> तीनों फाइलें (FIR Current Status, SAS Export, Generic) FIR कोड से जोड़कर, प्रत्येक FIR की <b>ताज़ा स्थिति</b> (FIR Current Status को प्राथमिकता) के आधार पर सारणियाँ स्वतः बनती हैं। अनुसंधान अधिकारी का नाम <b>RM3H फाइल</b> से लिया जाता है (RM3H में न मिलने पर Generic से); दोनों में न हो तो "—" दिखेगा। <b>पेंडिंग चालान / पेंडिंग FR प्रकरण पेंडिंग में नहीं गिने जाते</b> — उन्हें अलग देखने हेतु ऊपर "स्थिति" फ़िल्टर चुनें। <b>ऊपर "पेंडिंग अवधि" फ़िल्टर</b> से 2 माह / 6 माह / 1 / 2 / 3 / 5 वर्ष से अधिक अवधि चुनने पर सभी सारणियाँ उसी अवधि के अनुसार बदल जाती हैं। सारणी 4 में वे FIR नहीं गिनी जातीं जिनमें 467/468 भा.द.सं. या 336(3)/338 बी.एन.एस. भी है।
     </div>
     <div class="ctx-bar" style="display:flex;gap:10px;flex-wrap:wrap;align-items:flex-end;margin:12px 0;">
       <div><label>थाना</label><select id="scPs" onchange="renderSensCases()"></select></div>
+      <div><label>स्थिति</label><select id="scStat" onchange="renderSensCases()"><option value="p">पेंडिंग (डिफ़ॉल्ट)</option><option value="pc">पेंडिंग चालान</option><option value="pfr">पेंडिंग FR</option><option value="all">सभी (पेंडिंग + पेंडिंग चालान/FR)</option></select></div>
       <div><label>पेंडिंग अवधि (फ़िल्टर)</label><select id="scDur" onchange="renderSensCases()">
         <option value="def">डिफ़ॉल्ट — प्रत्येक सारणी की निर्धारित अवधि</option>
         <option value="2m">2 माह से अधिक</option><option value="6m">6 माह से अधिक</option><option value="1y">1 वर्ष से अधिक</option>
@@ -10083,7 +10084,7 @@ function buildSearchIndex(){
     const lab=RM3_LABEL_HI[String(r[4]||'').trim().toLowerCase()]||'';
     const kd=rm3Kind(r); e.rm3Raw=(r[4]||'')+' '+(r[3]||'');
     e.regAct=r[5]; e.regSec=r[6]; e.disSec=r[12]||''; e.rmIo=r[8]||''; e.rmRank=r[9]||'';
-    if(kd){ e.status=lab; e.statusNorm='pending'; e.srcOf.status='RM3H'; e.rm3Label=lab; }
+    if(kd){ e.status=lab; e.statusNorm='pending'; e.srcOf.status='RM3H'; e.rm3Label=lab; e.rm3Kind=kd; }
     else fillStatus(e,'RM3H', lab);
   });
 
@@ -13042,15 +13043,17 @@ function scHindiSection(text){
     return seg.replace(/[,;\s]+$/,'').replace(/,(?=\S)/g,', ').trim();
   }).filter(Boolean);
 }
-const SC_STATUS_HI = {ui:'पेंडिंग', '173193':'173(8) CrPC/193(9) BNSS', reopen:'RE-OPEN'};
+const SC_STATUS_HI = {ui:'पेंडिंग', pc:'पेंडिंग चालान', pfr:'पेंडिंग FR', '173193':'173(8) CrPC/193(9) BNSS', reopen:'RE-OPEN'};
 function scBuildRows(){
   const rows=[]; const asOf=window._scAsOf||'';
+  const rmMap=new Map(); (typeof RM3!=='undefined'&&RM3||[]).forEach(r=>{ const k=recordJoinKey(String(r[0]||'').trim().toUpperCase(), r[2], r[11]); if(!k) return; const kd=rm3Kind(r), old=rmMap.get(k); if(!old||(kd&&!old.kd)) rmMap.set(k,{kd:kd,io:String(r[8]||'').trim()}); else if(old&&!old.io&&r[8]) old.io=String(r[8]).trim(); });
   getFirDB().forEach(e=>{
     let cat=firCurrentCat(e);
     const f=e.fdc, s=e.sas, g=e.gen;
     if(asOf){ const r0=(f&&f[3])||(s&&s[1])||(g&&g[3])||''; if(r0&&r0>asOf) return; if(!cat && !firIsRefused(e)){ const dd=(f&&f[8])||(s&&s[11])||''; if(dd&&dd>asOf) cat='ui'; } }
     if(!cat) return;
     const fir=(f&&f[2])||(s&&s[2])||(g&&g[2])||'';
+    const rm=rmMap.get(e.key); if(cat==='ui'&&rm&&rm.kd) cat=(rm.kd==='pc'?'pc':'pfr');
     const reg=(f&&f[3])||(s&&s[1])||(g&&g[3])||'';
     const cands=[ f?FDC.act1[f[4]]:'', s?s[10]:'', g?g[9]:'' ].map(x=>String(x||'').trim()).filter(Boolean);
     const sec=cands[0]||'';
@@ -13074,7 +13077,7 @@ function scBuildRows(){
     if(subHi===mcrHi('Other BNS/IPC')){ if(is467) subHi='कूटरचना / जालसाजी'; else if(is420) subHi='धोखाधड़ी'; }
     const csSec = (g&&g[14]) || (f&&FDC.act2[f[9]]) || '';
     rows.push({ps:e.ps, psHi:ENG2HI_PS[e.ps]||e.ps, fir, reg, secLines:scHindiSection(sec), cat, statusHi:SC_STATUS_HI[cat], catHi, subHi,
-      io:(g&&g[8])||'', csLines:scHindiSection(String(csSec).trim()), id:e.id||'', isPocso, isScst, isNdps, is420, is467});
+      io:(rm&&rm.io)||(g&&g[8])||'', csLines:scHindiSection(String(csSec).trim()), id:e.id||'', isPocso, isScst, isNdps, is420, is467});
   });
   return rows;
 }
@@ -13122,7 +13125,8 @@ function scCellHtml(head, val, def, rowNo){
 }
 function scSelect(def, all, ps){
   const mo=scEffMonths(def); const cutoff = mo? scCutoff(mo) : null;
-  let rows=all.filter(r=>def.cats.indexOf(r.cat)>=0 && def.test(r) && (!ps||ps==='ALL'||r.ps===ps) && (!cutoff || (r.reg && r.reg<cutoff)));
+  const stt=(document.getElementById('scStat')||{}).value||'p'; const catOK=r=>stt==='pc'?r.cat==='pc':stt==='pfr'?r.cat==='pfr':stt==='all'?(def.cats.indexOf(r.cat)>=0||r.cat==='pc'||r.cat==='pfr'):def.cats.indexOf(r.cat)>=0;
+  let rows=all.filter(r=>catOK(r) && def.test(r) && (!ps||ps==='ALL'||r.ps===ps) && (!cutoff || (r.reg && r.reg<cutoff)));
   rows.sort((a,b)=>String(a.reg).localeCompare(String(b.reg)) || a.psHi.localeCompare(b.psHi,'hi'));
   return {rows, cutoff, mo};
 }
@@ -13181,12 +13185,13 @@ function renderSensCases(){
   let sum='<div class="sc-grid">', body='';
   SC_TABLES.forEach(def=>{
     const {rows,cutoff,mo}=scSelect(def,all,ps); const ttl=scTitle(def,mo);
+    const px=all.filter(r=>def.test(r)&&(ps==='ALL'||r.ps===ps)&&(!cutoff||(r.reg&&r.reg<cutoff))), nPc=px.filter(r=>r.cat==='pc').length, nPf=px.filter(r=>r.cat==='pfr').length;
     sum+=`<a class="sc-card" href="#sc-${def.id}" style="background:linear-gradient(135deg,${def.color},${def.c2})" onclick="document.getElementById('sc-${def.id}').scrollIntoView({behavior:'smooth'});return false;"><span class="ic">${def.icon}</span><div class="num">${rows.length}</div><div class="lbl">सारणी ${def.n}: ${scEsc(def.short)}${mo?' · '+SC_DUR_SHORT[mo]:''}</div></a>`;
     const head=scHeader(def.cols);
     const trs=rows.map((r,i)=>'<tr>'+scRowCells(r,def.cols,i+1).map((c,ci)=>scCellHtml(head[ci],c,def,i+1)).join('')+'</tr>').join('');
     const sub = cutoff? `<div class="sc-sub">📅 दर्ज दिनांक <b>${scFmtDate(cutoff)}</b> से पूर्व के प्रकरण — अर्थात् ${window._scAsOf?scFmtDate(window._scAsOf):'आज'} की तिथि से <b>${SC_DUR_LABEL[mo]}</b> अवधि के</div>` : '';
     body+=`<div class="sc-tbox" id="sc-${def.id}">
-      <div class="sc-th" style="background:linear-gradient(135deg,${def.color},${def.c2})"><h3>${def.icon} सारणी ${def.n}. ${scEsc(ttl)}</h3><div style="display:flex;gap:8px;align-items:center"><span class="cnt">कुल: ${rows.length}</span><button onclick="scDownload('${def.id}')">📥 Excel</button></div></div>
+      <div class="sc-th" style="background:linear-gradient(135deg,${def.color},${def.c2})"><h3>${def.icon} सारणी ${def.n}. ${scEsc(ttl)}</h3><div style="display:flex;gap:8px;align-items:center"><span class="cnt">कुल: ${rows.length}</span><span class="cnt">पेंडिंग चालान: ${nPc} · पेंडिंग FR: ${nPf}</span><button onclick="scDownload('${def.id}')">📥 Excel</button></div></div>
       ${def.note?`<div class="sc-note">ℹ️ ${scEsc(def.note)}</div>`:''}${sub}
       ${rows.length?`<div class="sc-wrap"><table class="sc-t"><thead><tr>${head.map(h=>`<th>${h}</th>`).join('')}</tr></thead><tbody>${trs}</tbody></table></div>`:'<div class="sc-empty">✅ कोई प्रकरण नहीं मिला</div>'}
     </div>`;
@@ -23810,7 +23815,7 @@ function szCaseMap(cat){
     var allTxt=[r.fdcAct1,r.fdcAct2,r.sasSec,r.section,r.regSec,r.disSec].join(' | ');
     var f325=(cat==='arms')&&(/(^|[^0-9])3\s*\/\s*25([^0-9]|$)/.test(allTxt)||h325(r.regSec||'')||h325(r.disSec||''));
     var io=(r.rmIo||r.io||''), rk=r.rmRank||'';
-    (m[k]=m[k]||[]).push({ck:r.ps+'|'+(r.fir||'')+'|'+r.year, fir:r.fir||'', date:r.date||'', dd:r.fdcDisDt||'', act:act, rs:rs, ds:ds, sub:String(r.sasSll||''), io:io, rk:rk, sec:rs, dsec:ds, st:((r.fdcStN&&r.fdcStN!=='other'&&STATUS_LABEL_HI[r.fdcStN])?STATUS_LABEL_HI[r.fdcStN]:(r.fdcStN&&r.fdcStN!=='other'&&r.fdcSt)?r.fdcSt:(r.statusDisplay||r.status||'—')), stc:szStc((r.fdcStN&&r.fdcStN!=='other')?r.fdcStN:r.statusNorm), f325:f325});
+    (m[k]=m[k]||[]).push({ck:r.ps+'|'+(r.fir||'')+'|'+r.year, fir:r.fir||'', date:r.date||'', dd:r.fdcDisDt||'', act:act, rs:rs, ds:ds, sub:String(r.sasSll||''), io:io, rk:rk, sec:rs, dsec:ds, st:szStLabel(r), stc:szStcFull(r), f325:f325});
   });
   SZ_CASEMAP[cat]={ref:idx,n:idx.length,m:m}; return m;
 }
@@ -23914,7 +23919,7 @@ function szManMap(cat){
 }
 function szIso(d){ d=String(d||''); var a=d.match(/^(\d{4})-(\d{2})-(\d{2})/); if(a) return a[1]+'-'+a[2]+'-'+a[3]; a=d.match(/^(\d{1,2})[\/-](\d{1,2})[\/-](\d{4})/); return a?a[3]+'-'+('0'+a[2]).slice(-2)+'-'+('0'+a[1]).slice(-2):''; }
 function szAgg(cat,pss,y,m1,m2,only325,cm,mm,cut){
-  var o={n:0,c:0,f:0,p:0,m:{},t:{g:{n:0},o:{n:0}}};
+  var o={n:0,c:0,f:0,p:0,pc:0,pf:0,m:{},t:{g:{n:0},o:{n:0}}};
   pss.forEach(function(ps){ for(var mo=m1;mo<=m2;mo++){ var k=ps+'|'+y+'|'+mo;
     (cm[k]||[]).forEach(function(cs){ if(only325&&!cs.f325) return; var sc=cs.stc; if(cut&&(sc==='c'||sc==='f')&&cs.dd){ var di=szIso(cs.dd); if(di&&di>cut) sc='p'; } o.n++; if(sc!=='o') o[sc]++; });
     (mm[k]||[]).forEach(function(r){
@@ -23999,7 +24004,7 @@ function szCountMulti(){
     var host=document.getElementById('szHost'); if(!host) return;
     if(!_ok){ host.innerHTML='<div class="status-msg err">🔒 यह पेज केवल एडमिन के लिए है।</div>'; return; }
     var c=szCtx(), C=c.C, P=c.P, Y=c.Y, M=c.M, D=SZ_DEF[C], isAll=(P==='ALL'), isYr=(M===0);
-    var all=szRowsMulti(C,P,Y,M), shown=szOnlyEmpty?all.filter(function(r){ return !szIsFilled(C,r); }):all;
+    var all=szRowsMulti(C,P,Y,M), shown=(szOnlyEmpty?all.filter(function(r){ return !szIsFilled(C,r); }):all); if(szStFilter) shown=shown.filter(function(r){ return r.stc===szStFilter; });
     var lead=1+(isAll?1:0)+(isYr?1:0);
     var th=['क्र.'].concat(isAll?['थाना']:[]).concat(isYr?['माह']:[]).concat(['प्रकरण (FIR)','दिनांक','दर्ज धारा','चालान धारा','उप-श्रेणी','अनुसंधान अधिकारी (नाम / रैंक)','प्रकरण की स्थिति','निस्तारण दिनांक']).concat(D.f.map(function(x){ return x[1]; })).concat(['हटाएँ']).map(function(h){ return '<th>'+h+'</th>'; }).join('');
     var tr=shown.map(function(r,i){
@@ -24016,7 +24021,7 @@ function szCountMulti(){
     var ttl=D.t+' — '+(isAll?'सभी थाने':szEsc(szPsName(P)))+' · '+(isYr?'सम्पूर्ण वर्ष ':SZ_MONTHS[M-1]+' ')+Y+' ('+all.length+' प्रकरण)';
     host.innerHTML='<datalist id="szMinList">'+SZ_MINLIST+'</datalist>'+(C==='excise'?szRatePanel():'')+'<style>#szHost tr.sz-empty td{background:#FEF9C3}#szHost thead th{position:sticky;top:0;z-index:2}</style>'+
       '<h3>'+ttl+'</h3>'+
-      '<div style="display:flex;gap:14px;flex-wrap:wrap;align-items:center;margin:6px 0"><span id="szCnt"></span><label style="display:flex;gap:6px;align-items:center;font-weight:600;cursor:pointer"><input type="checkbox" '+(szOnlyEmpty?'checked ':'')+'onchange="szOnlyEmpty=this.checked;renderSeizure()"> केवल खाली/अपूर्ण प्रकरण दिखाएँ</label></div>'+
+      '<div style="display:flex;gap:14px;flex-wrap:wrap;align-items:center;margin:6px 0"><span id="szCnt"></span><label style="display:flex;gap:6px;align-items:center;font-weight:600;cursor:pointer"><input type="checkbox" '+(szOnlyEmpty?'checked ':'')+'onchange="szOnlyEmpty=this.checked;renderSeizure()"> केवल खाली/अपूर्ण प्रकरण दिखाएँ</label><label style="display:flex;gap:6px;align-items:center;font-weight:600">स्थिति: <select onchange="szStFilter=this.value;renderSeizure()" style="padding:5px;border:1px solid #cbd5e1;border-radius:6px"><option value="">सभी</option><option value="p"'+(szStFilter==='p'?' selected':'')+'>पेंडिंग अनुसंधान</option><option value="pc"'+(szStFilter==='pc'?' selected':'')+'>पेंडिंग चालान</option><option value="pf"'+(szStFilter==='pf'?' selected':'')+'>पेंडिंग एफआर</option><option value="c"'+(szStFilter==='c'?' selected':'')+'>चालान</option><option value="f"'+(szStFilter==='f'?' selected':'')+'>एफआर</option></select></label></div>'+
       (all.length?'':'<div class="note">चुने हुए थाना/अवधि में CCTNS डेटा में कोई प्रकरण नहीं मिला। हाथ से जोड़ने हेतु \"➕ प्रकरण जोड़ें\" दबाएँ।</div>')+
       '<div style="overflow:auto;max-height:70vh"><table class="data-tbl"><thead><tr>'+th+'</tr></thead><tbody>'+tr+tot+'</tbody></table></div>'+
       '<p style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn-fill sm" onclick="szSave()">💾 सहेजें व भेजें'+(isAll?' (सभी थाने)':'')+(isYr?' (सम्पूर्ण वर्ष)':'')+'</button><button class="btn-fill sm" style="background:#475569" onclick="szAdd()">➕ प्रकरण जोड़ें</button><button class="btn-fill sm" style="background:#1B5E20" onclick="szXlsx()">📥 Excel (प्रकरण-वार)</button><button class="btn-fill sm" style="background:#B91C1C" onclick="szClearAll()">🧹 इस अवधि का भरा डेटा मिटाएँ</button></p><div id="szStatus"></div>';
@@ -24204,6 +24209,7 @@ function szBuildF(fk){
   var title=f.t.replace(/\{Y1\}/g,Y-1).replace(/\{Y\}/g,Y)+(view==='month'?' — माहवार':'');
   var head=['Sno','जिला/इकाई']; if(f.mode==='cmp') head.push('वर्ष');
   head=head.concat(f.h.map(function(x){ return x.replace(/\{Y\}/g,Y); }));
+  var pcCols=f.h.some(function(x){ return /पैण्ड|पेण्ड|पेंड|पैंड|तफ्तीश|लंबित/.test(x); }); if(pcCols) head.push('पेंडिंग चालान','पेंडिंग एफआर');
   var totLbl='योग (जन–'+SZ_MONTHS[M-1]+')';
   var cutFor=function(y){ return f.mode==='cmp'?(y+'-'+('0'+M).slice(-2)+'-'+('0'+new Date(y,M,0).getDate()).slice(-2)):undefined; };
   units.forEach(function(u){
@@ -24211,7 +24217,7 @@ function szBuildF(fk){
     if(view==='month'){
       for(mo=1;mo<=M;mo++){ if(f.mode==='cust') list.push({mo:mo}); else if(f.mode==='cmp') [Y-1,Y].forEach(function(y){ list.push({y:y,mo:mo,S:ag(y,mo,mo)}); }); else list.push({mo:mo,S:ag(Y,mo,mo)}); }
       if(f.mode==='cust'){} else if(f.mode==='cmp') [Y-1,Y].forEach(function(y){ list.push({y:y,mo:M,tot:1,S:ag(y,1,M)}); }); else list.push({mo:M,tot:1,S:ag(Y,1,M)});
-      rows.push({hd:1,k:u.k,v:['',u.label].concat(f.mode==='cmp'?['']:[]).concat(f.h.map(function(){ return ''; }))});
+      rows.push({hd:1,k:u.k,v:['',u.label].concat(f.mode==='cmp'?['']:[]).concat(f.h.map(function(){ return ''; })).concat(pcCols?['','']:[])});
     }
     else if(f.mode==='cmp') list=[Y-1,Y].map(function(y){ return {y:y,S:ag(y,1,M)}; });
     else if(f.mode==='cust') list=[{mo:M}];
@@ -24223,11 +24229,18 @@ function szBuildF(fk){
       if(view==='month'){ if(!it.tot&&!(f.mode==='cmp'&&it.y===Y)) sno++; base=[it.tot?'':sno, it.tot?totLbl:SZ_MONTHS[it.mo-1]]; }
       else { gsno++; base=[rows.filter(function(r){ return !r.hd; }).length+1,u.label]; }
       if(f.mode==='cmp') base.push(it.y);
-      var vals=(f.mode==='cust'?f.cc(u,Y,it.mo,cm,mm):f.c(it.S,it.mo)).map(function(x){ return typeof x==='string'?x:szFmtNum(x); }); if(f.mode==='monthly'&&it.tot) vals[0]=totLbl;
-      rows.push({k:view==='month'?'':u.k,t:!!it.tot,v:base.concat(vals)});
+      var raw=(f.mode==='cust'?f.cc(u,Y,it.mo,cm,mm):f.c(it.S,it.mo)), vals=raw.map(function(x){ return typeof x==='string'?x:szFmtNum(x); }); vals.pcpf=raw.pcpf; if(f.mode==='monthly'&&it.tot) vals[0]=totLbl;
+      rows.push({k:view==='month'?'':u.k,t:!!it.tot,v:base.concat(vals).concat(pcCols?(f.mode==='cust'?(vals.pcpf||[0,0]):[it.S.pc||0,it.S.pf||0]):[]),pp:vals.pcpf});
     });
   });
   var note=(f.cat==='mining'?szMinNote(Y,M,units):'');
+  (function(){
+    var allP={}, pcn=0, pfn=0, txt=''; units.forEach(function(u){ u.pss.forEach(function(p){ allP[p]=1; }); }); var PS=Object.keys(allP);
+    if(f.mode==='cust'){ if(view==='cum') rows.forEach(function(r){ if(r.pp){ pcn+=r.pp[0]; pfn+=r.pp[1]; } }); if(pcn||pfn) txt=' — '+pcn+' / '+pfn; }
+    else if(f.mode==='cmp'){ var a=szAgg(f.cat,PS,Y-1,1,M,false,cm,mm,cutFor(Y-1)), b=szAgg(f.cat,PS,Y,1,M,false,cm,mm,cutFor(Y)); if((a.pc||0)+(a.pf||0)+(b.pc||0)+(b.pf||0)) txt=' — '+(Y-1)+': '+(a.pc||0)+' / '+(a.pf||0)+' · '+Y+': '+(b.pc||0)+' / '+(b.pf||0); }
+    else { var S=szAgg(f.cat,PS,Y,f.mode==='mon'||f.mode==='monthly'?M:1,M,o325,cm,mm); if((S.pc||0)+(S.pf||0)) txt=' — '+(S.pc||0)+' / '+(S.pf||0); }
+    if(txt) note+=(note?'<br>':'')+'ℹ️ पेंडिंग चालान / पेंडिंग एफआर प्रकरण \"पेंडिंग\" में नहीं गिने गए'+txt+' (इन्हें प्रकरण-सारणी में \"स्थिति\" फ़िल्टर से देखें)।';
+  })();
   if(f.mode==='cmp') note+=(note?'<br>':'')+'ℹ️ तुलनात्मक प्रारूप में आलोच्य माह ('+SZ_MONTHS[M-1]+') के अंत के बाद निस्तारित (चालान/एफआर) प्रकरण पेंडिंग में गिने गए हैं।';
   if(f.note) note+=(note?'<br>':'')+f.note;
   return {title:title,head:head,rows:rows,note:note};
@@ -24326,7 +24339,147 @@ function szRecalcExcise(){
   });
   renderSeizure(); var st=document.getElementById('szStatus'); if(st) st.innerHTML='<div class="status-msg ok">✅ '+n+' प्रकरणों में मात्रा × दर से मूल्य व कुल मात्रा अपडेट हुए और Sheet पर भेजे गए।</div>';
 }
+
+
+/* ===== v111 — पेंडिंग चालान/FR पेंडिंग में नहीं गिने जाएँ + स्थिति फ़िल्टर · सभी लंबी सारणियों का हेडर स्क्रॉल पर स्थिर · (विशेष पेंडिंग: IO = RM3H) ===== */
+var szStFilter='';
+function szStcFull(r){ var n=(r.fdcStN&&r.fdcStN!=='other')?r.fdcStN:r.statusNorm, c=szStc(n); if(r.rm3Kind&&c==='p') return r.rm3Kind==='pc'?'pc':'pf'; return c; }
+function szStLabel(r){
+  var c=szStcFull(r); if(c==='pc'||c==='pf') return r.rm3Label||(c==='pc'?'पेंडिंग चालान':'पेंडिंग एफआर');
+  return (r.fdcStN&&r.fdcStN!=='other'&&STATUS_LABEL_HI[r.fdcStN])?STATUS_LABEL_HI[r.fdcStN]:(r.fdcStN&&r.fdcStN!=='other'&&r.fdcSt)?r.fdcSt:(r.statusDisplay||r.status||'—');
+}
+SZF.gravel_pend.cc=function(u,Y,M,cm,mm){
+  var cur=Y*12+M, prev=cur-1, ps={}, typ=szCkTyp(mm), pv=0, nw=0, ch=0, fr=0, npp=0, pc=0, pf=0, d={acm:0,acmc:0,acs:0,acst:0,aco:0,mach:0,rav:0,mva:0,sup:0};
+  u.pss.forEach(function(p){ ps[p]=1; });
+  Object.keys(cm).forEach(function(k){ var a=k.split('|'); if(!ps[a[0]]) return; var y=+a[1], mo=+a[2], ri=y*12+mo; if(ri>cur) return;
+    cm[k].forEach(function(cs){ if(typ[cs.ck]==='अन्य खनिज') return; var di=szEffDisp(cs,y,mo), disp=(cs.stc==='c'||cs.stc==='f'), pp=(cs.stc==='pc'||cs.stc==='pf');
+      if(pp){ if(cs.stc==='pc') pc++; else pf++; }
+      if(ri<=prev&&(cs.stc==='p'||(disp&&di>prev))) pv++;
+      if(ri===cur){ nw++; if(pp) npp++; }
+      if(disp&&di===cur){ if(cs.stc==='c') ch++; else fr++; }
+    }); });
+  u.pss.forEach(function(p){ (mm[p+'|'+Y+'|'+M]||[]).forEach(function(r){ if(r.typ==='अन्य खनिज') return; ['acm','acmc','acs','acst','aco','mach'].forEach(function(f){ d[f]+=szNum(r[f]); }); ['rav','mva','sup'].forEach(function(f){ if(r[f]==='हाँ') d[f]++; }); }); });
+  var tot=pv+nw, jair=Math.max(0,tot-ch-fr-npp);
+  var out=[pv,nw,tot,ch,fr,jair,d.acm,d.acmc,d.acs,d.acst,d.aco,d.mach,d.rav,d.mva,d.sup]; out.pcpf=[pc,pf]; return out;
+};
+(function(){ var _c=SZF.excise_ytd.cc; SZF.excise_ytd.cc=function(u,Y,M,cm,mm){ var o=_c(u,Y,M,cm,mm), S=szAgg('excise',u.pss,Y,1,M,false,cm,mm); o.pcpf=[S.pc||0,S.pf||0]; return o; }; })();
+
+/* ---- सभी लंबी सारणियों का हेडर: स्क्रॉल करने पर ऊपर टिका रहे ---- */
+(function(){
+  function fix(t){
+    if(t.getAttribute('data-stk')) return;
+    if(!t.tHead||!t.tHead.rows.length||!t.tBodies.length||t.tBodies[0].rows.length<10) return;
+    var w=t.parentElement, depth=0;
+    while(w&&w!==document.body&&depth<5){ var cs=getComputedStyle(w); if(/(auto|scroll)/.test(cs.overflowX)||/(auto|scroll)/.test(cs.overflowY)) break; w=w.parentElement; depth++; }
+    t.setAttribute('data-stk','1');
+    if(!w||w===document.body||depth>=5) return;
+    if(/pdf|print|capture|export/i.test((w.id||'')+' '+(w.className&&w.className.baseVal===undefined?w.className:''))) return;
+    if(w.closest('[id*="Pdf"],[id*="PDF"],.print-only')) return;
+    if(getComputedStyle(w).maxHeight!=='none') return;
+    w.style.maxHeight='75vh'; w.style.overflowY='auto';
+  }
+  function scan(){ document.querySelectorAll('table').forEach(fix); }
+  var tm; try{ new MutationObserver(function(){ clearTimeout(tm); tm=setTimeout(scan,250); }).observe(document.body,{childList:true,subtree:true}); }catch(e){}
+  setTimeout(scan,500);
+})();
 </script>
 <script>(function(){ var d=document.createElement('div'); d.textContent='संस्करण v100'; d.style.cssText='position:fixed;right:8px;bottom:3px;font-size:10px;opacity:.55;z-index:5;pointer-events:none;color:#64748b'; document.body.appendChild(d); })();</script>
+<script>
+/* ===== v112 — वाहन निस्तारण: एक प्रविष्टि → मालखाना (थाना-खड़े वाहन, GIC) + प्रपत्र-अ/ब/स + जनरल इंश्योरेंस सूचना ===== */
+var VH_CATS=[['ndps','NDPS एक्ट'],['anya','अन्य मुकदमे'],['mv','एम.वी. एक्ट'],['sec38','अन्य प्रावधान / धारा 38']];
+var VH_W=[['dupahiya','दुपहिया'],['chaupahiya','चौपहिया'],['bade','बड़े वाहन'],['keemat','कीमत (₹)']];
+var VH_D=[['jila_committee','जिला निस्तारण कमेटी'],['nyayalaya','न्यायालय सुपुर्दगी']];
+function vhN(v){ v=parseFloat(v); return isNaN(v)?0:v; }
+function vhGet(f,t,y,m){ var s=loadData(sk('mk',f,t,y,m)); return (s&&s.data)||null; }
+function vhX(t,y,m){ var g=vhGet('vehicle_gic',t,y,m); return (g&&g.extra)||loadData('dk_vhx_'+t+'_'+y+'_'+m)||{}; }
+function vhVt(t,y,m,d){
+  var v=vhGet('vehicle_thana',t,y,m), o={}, p=null;
+  if((!v||!v.purv_shesh)&&d<36){ var q=cpPrevMonth(y,m); p=vhVt(t,q.year,q.month,d+1); }
+  VH_CATS.forEach(function(c){ var k=c[0], ps=v&&v.purv_shesh?v.purv_shesh[k]:'', a=(ps!==''&&ps!=null)?vhN(ps):(p?p[k].end:0), r=vhN(v&&v.is_mah&&v.is_mah[k]), x=vhN(v&&v.nistarit&&v.nistarit[k]); o[k]={open:a,recv:r,tot:a+r,disp:x,end:a+r-x}; });
+  return o;
+}
+function vhGic(t,y,m,d){
+  var x=vhX(t,y,m), g=vhGet('vehicle_gic',t,y,m)||{}, vt=vhVt(t,y,m,0), c=[];
+  var c1=(x.c1!==undefined&&x.c1!=='')?vhN(x.c1):0;
+  if((x.c1===undefined||x.c1==='')&&d<36){ var q=cpPrevMonth(y,m); c1=vhGic(t,q.year,q.month,d+1)[18]; }
+  var J=g.jila_committee||{}, N=g.nyayalaya||{};
+  c[1]=c1; c[2]=vt.anya.recv+vt.sec38.recv; c[3]=c[1]+c[2]; c[4]=vhN(x.c4);
+  c[5]=vhN(J.dupahiya); c[6]=vhN(J.chaupahiya); c[7]=vhN(J.bade); c[8]=c[5]+c[6]+c[7]; c[9]=vhN(J.keemat);
+  c[10]=c[3]-c[4]; c[11]=vhN(x.c11);
+  c[12]=vhN(N.dupahiya); c[13]=vhN(N.chaupahiya); c[14]=vhN(N.bade); c[15]=c[12]+c[13]+c[14]; c[16]=vhN(N.keemat);
+  c[17]=c[8]+c[15]; c[18]=c[3]-c[17]; return c;
+}
+function vhCtx(){ var c=getCtx('mk'); if(!ctxValid(c)){ toast('⚠️ पहले थाना, वर्ष और माह चुनें'); return null; } c.year=+c.year; c.month=+c.month; return c; }
+function vhInp(id,v){ return '<td><input id="'+id+'" type="number" min="0" step="any" value="'+(v==null?'':v)+'" style="width:72px;padding:5px;border:1px solid #cbd5e1;border-radius:6px"></td>'; }
+function vhOpen(){
+  var c=vhCtx(); if(!c) return;
+  var t=c.thana,y=c.year,m=c.month, vt=vhVt(t,y,m,0), g=vhGet('vehicle_gic',t,y,m)||{}, x=vhX(t,y,m), gc=vhGic(t,y,m,0);
+  var h='<h3>'+t+' — '+c.monthName+' '+y+'</h3><div style="overflow:auto"><table class="data-tbl"><thead><tr><th>श्रेणी</th><th>पूर्व शेष</th><th>इस माह जब्त</th><th>निस्तारित</th></tr></thead><tbody>'+
+    VH_CATS.map(function(k){ var o=vt[k[0]]; return '<tr><td>'+k[1]+'</td>'+vhInp('vh_o_'+k[0],o.open)+vhInp('vh_r_'+k[0],o.recv||'')+vhInp('vh_d_'+k[0],o.disp||'')+'</tr>'; }).join('')+
+    '</tbody></table></div><div style="overflow:auto"><table class="data-tbl"><thead><tr><th>निस्तारण किसने किया</th>'+VH_W.map(function(w){return '<th>'+w[1]+'</th>';}).join('')+'</tr></thead><tbody>'+
+    VH_D.map(function(r){ return '<tr><td>'+r[1]+'</td>'+VH_W.map(function(w){ return vhInp('vh_'+r[0]+'_'+w[0],(g[r[0]]||{})[w[0]]); }).join('')+'</tr>'; }).join('')+
+    '</tbody></table></div><div style="overflow:auto"><table class="data-tbl"><thead><tr><th>GIC: गत माह तक निस्तारण योग्य</th><th>कमेटी द्वारा निस्तारण योग्य</th><th>पैण्डिंग प्रार्थना पत्र</th></tr></thead><tbody><tr>'+vhInp('vh_c1',gc[1])+vhInp('vh_c4',x.c4)+vhInp('vh_c11',x.c11)+'</tr></tbody></table></div><p><button class="btn-fill sm" onclick="vhSave()">💾 एक बार सहेजें — सभी प्रारूप भरें</button></p>';
+  document.getElementById('vhHost').innerHTML=h;
+}
+function vhSave(){
+  var c=vhCtx(); if(!c) return; var t=c.thana,y=c.year,m=c.month;
+  if(!document.getElementById('vh_c1')) return;
+  if(document.querySelector('#vhHost h3').textContent!==t+' — '+c.monthName+' '+y){ toast('थाना/माह बदला है — फॉर्म दोबारा खोलें'); return; }
+  if(['vehicle_thana','vehicle_gic'].some(function(f){ return isPeriodLocked('malkhana',f,y,m); })){ toast('🔒 यह माह लॉक है'); return; }
+  var val=function(i){ return document.getElementById(i).value; };
+  var V={purv_shesh:{},is_mah:{},yog:{},nistarit:{},shesh:{}}, bad=[];
+  VH_CATS.forEach(function(k){ var a=vhN(val('vh_o_'+k[0])), r=vhN(val('vh_r_'+k[0])), d=vhN(val('vh_d_'+k[0])); if(d>a+r) bad.push(k[1]+': निस्तारित, योग से अधिक'); V.purv_shesh[k[0]]=String(a); V.is_mah[k[0]]=String(r); V.yog[k[0]]=String(a+r); V.nistarit[k[0]]=String(d); V.shesh[k[0]]=String(a+r-d); });
+  var G={extra:{c1:val('vh_c1'),c4:val('vh_c4'),c11:val('vh_c11')}};
+  VH_D.forEach(function(r){ G[r[0]]={}; VH_W.forEach(function(w){ G[r[0]][w[0]]=val('vh_'+r[0]+'_'+w[0]); }); });
+  var c3=vhN(G.extra.c1)+vhN(V.is_mah.anya)+vhN(V.is_mah.sec38), done=0;
+  VH_D.forEach(function(r){ ['dupahiya','chaupahiya','bade'].forEach(function(w){ done+=vhN(G[r[0]][w]); }); });
+  if(vhN(G.extra.c4)>c3) bad.push('GIC: कमेटी योग्य वाहन, कुल निस्तारण योग्य से अधिक'); if(done>c3) bad.push('GIC: निस्तारण, कुल निस्तारण योग्य से अधिक');
+  if(bad.length){ alert('कृपया सुधारें:\n'+bad.join('\n')); return; }
+  saveData('dk_vhx_'+t+'_'+y+'_'+m,G.extra);
+  [['vehicle_thana',V],['vehicle_gic',G]].forEach(function(p){
+    var key=sk('mk',p[0],t,y,m), pay={thana:t,year:c.year,month:c.month,monthName:c.monthName,data:p[1],savedAt:new Date().toLocaleString('hi-IN')};
+    if(!saveData(key,pay)) return;
+    if(isSyncConfigured()) syncToServer(key,'malkhana',p[0],t,c.year,c.month,c.monthName,pay).then(function(res){ markSynced(key,!!res.ok); if(!res.ok) toast('⚠️ सर्वर सिंक बाकी — डेटा फोन में सुरक्षित'); });
+  });
+  toast('✅ सहेजा गया — मालखाना व चारों प्रारूप अपडेट');
+}
+var VH_5=function(w){ return ['माह के प्रारंभ में शेष '+w,'माह में प्राप्त '+w,'योग '+w,'माह में निस्तारण '+w,'निस्तारण के पश्चात माह के अंत में शेष '+w]; };
+var VH_REP=[
+ {n:'जनरल इंश्योरेंस',t:'जनरल इंश्योरेंस के प्रकरणों में वाहनों के निस्तारण सूचना (मोटर वाहन अधिनियम एवं मादक पदार्थो में जब्त वाहनों के अतिरिक्त)',h:['गत माह तक कुल निस्तारण योग्य वाहन','आलौच्य माह में जब्तशुदा वाहन','योग कॉलम 1 व 2','जिला निस्तारण कमेटी द्वारा निस्तारण योग्य','कमेटी: दुपहिया','कमेटी: चौपहिया','कमेटी: बडे वाहन','योग कॉलम 5, 6 व 7','कीमत','न्यायालय से सीधे छोडे जाने योग्य (3-4)','पैण्डिंग प्रार्थना पत्र','न्यायालय: दुपहिया','न्यायालय: चौपहिया','न्यायालय: बडे वाहन','योग कॉलम 12, 13 व 14','अनुमानित कीमत','कुल योग कॉलम 8 व 15','शेष निस्तारण योग्य (3-17)'],v:function(t,y,m){ return vhGic(t,y,m,0).slice(1); }},
+ {n:'प्रपत्र-अ',t:'प्रपत्र-अ: मुकदमों में जब्तशुदा वाहनों (पुलिस थानों/चौकियों में खडे वाहनों) का निस्तारण',k:['ndps','anya'],w:'मुकदमों में जब्तशुदा वाहन'},
+ {n:'प्रपत्र-ब',t:'प्रपत्र-ब: मोटर वाहन अधिनियम में जब्त एवं निस्तारित वाहन',k:['mv'],w:'एम.वी. एक्ट में जब्तशुदा वाहन'},
+ {n:'प्रपत्र-स',t:'प्रपत्र-स: मुकदमों एवं एम.वी. एक्ट के अतिरिक्त अन्य प्रावधानों में जब्त एवं निस्तारित वाहन',k:['sec38'],w:'अन्य प्रावधानों में जब्तशुदा वाहन'}];
+function vhBuild(i,y,m){
+  var R=VH_REP[i], head=['Sno','जिला/इकाई'].concat(R.h||VH_5(R.w)), rows=[], n=0, G=null;
+  var f=R.v||function(t){ var vt=vhVt(t,y,m,0); return ['open','recv','tot','disp','end'].map(function(z){ return R.k.reduce(function(s,k){ return s+vt[k][z]; },0); }); };
+  var add=function(a,b){ return a?a.map(function(v,j){ return v+b[j]; }):b.slice(); };
+  CIRCLES.forEach(function(C){ var S=null; C.thanas.forEach(function(t){ var v=f(t,y,m); S=add(S,v); G=add(G,v); rows.push([++n,t].concat(v)); }); rows.push(['',C.name+' — योग'].concat(S)); });
+  rows.push(['','जिला योग'].concat(G)); return {title:R.t+' — '+y+' / माह '+m,head:head,rows:rows};
+}
+function vhShow(i){
+  var c=vhCtx(); if(!c) return; var R=vhBuild(i,c.year,c.month);
+  document.getElementById('vhHost').innerHTML='<h3>'+R.title+'</h3><div style="overflow:auto;max-height:70vh"><table class="data-tbl"><thead><tr>'+R.head.map(function(h){return '<th>'+h+'</th>';}).join('')+'</tr></thead><tbody>'+R.rows.map(function(r){ return '<tr'+(r[0]===''?' style="font-weight:700"':'')+'>'+r.map(function(v){return '<td>'+v+'</td>';}).join('')+'</tr>'; }).join('')+'</tbody></table></div>';
+}
+function vhXlsx(){
+  var c=vhCtx(); if(!c) return;
+  exportRowsToXLSX('vahan-nistaran-'+c.year+'-'+c.month+'.xlsx',VH_REP.map(function(r,i){ var R=vhBuild(i,c.year,c.month); return {name:r.n,aoa:[[R.title],R.head].concat(R.rows),colWidths:[6,30].concat(R.head.slice(2).map(function(){return 16;}))}; }));
+}
+</script>
+<script>
+/* ===== v113 — मालखाना CCTNS गिनती: एक FIR में जितने अधिनियम (आर्म्स/आबकारी/NDPS), उतने हेड में गिनती ===== */
+mkCctnsCounts=function(thana,year,month){
+  var ps=hi2engPs(thana); if(!ps) return null;
+  var db=getFirDB(); if(!db.size) return null;
+  var re={format02_arms:/arms\s*act|आर्म्स|आयुध/i, format03_excise:/excise|आबकारी/i, format04_ndps:/narcotic|\bndps\b|एन\.?डी\.?पी\.?एस|स्वापक/i}, out={}, y=String(year), mm=pad2(month);
+  Object.keys(re).forEach(function(k){ out[k]={ytd:0,month:0}; });
+  db.forEach(function(e){
+    if(e.ps!==ps) return; var f=e.fdc, s=e.sas, g=e.gen;
+    var reg=String((f&&f[3])||(s&&s[1])||(g&&g[3])||''); if(reg.slice(0,4)!==y||reg.slice(5,7)>mm) return;
+    var txt=[f&&FDC.act1[f[4]], f&&FDC.act2[f[9]], s&&s[3], s&&s[4], s&&s[10], g&&g[9], g&&g[14]].join(' | ');
+    Object.keys(re).forEach(function(k){ if(re[k].test(txt)){ out[k].ytd++; if(reg.slice(5,7)===mm) out[k].month++; } });
+  });
+  return out;
+};
+</script>
 </body>
 </html>
