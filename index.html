@@ -24512,6 +24512,106 @@ window.dkPptTemplate=function(){
   Object.keys(UP).forEach(function(k){ var u=UP[k], a=[u[1]]; if(u[2]) ALL_PS_EN.forEach(function(p){a.push([hi(p)])}); XLSX.utils.book_append_sheet(wb,XLSX.utils.aoa_to_sheet(a),k); });
   XLSX.writeFile(wb,'PPT-अपलोड-प्रारूप.xlsx');
 };
+/* ===== उन्नत KPI स्लाइड (पोर्टल के अपने डेटा से) ===== */
+function advCtx(M,Y){
+  var has=function(k){return function(r){return !!r[k]}}, cnt=function(y,f,p){return dbRecords.filter(function(r){return r.year===y&&r.month<=M&&(!p||r.ps===p)&&(!f||f(r))}).length};
+  var G=(typeof GEN!=='undefined'?GEN:[]).filter(function(r){var d=String(r[3]||''); return +d.slice(0,4)===Y&&+d.slice(5,7)<=M&&(r[1]==60||r[1]==90)&&r[15]!==1});
+  return {M:M,Y:Y,has:has,cnt:cnt,G:G,A60:advAgg(60),A90:advAgg(90),W:(typeof WANTED_DATA!=='undefined'&&WANTED_DATA)||[]};
+}
+/* 60/90: पोर्टल के निस्तारण पेज वाला ही स्रोत, फ़िल्टर और गणना */
+function advAgg(L){
+  var pf=L===60?'d60':'d90', v=function(i){var e=document.getElementById(pf+i);return (e&&e.value)||null};
+  var df=(v('From')||v('To'))?{from:v('From'),to:v('To')}:null, src=v('Source')||'generic';
+  var a=aggregateDisposal(buildRowsForSource(src,L,df),L); a.note='पोर्टल के '+L+' दिवस निस्तारण पेज के अनुसार'+(df?' ('+(df.from||'…')+' से '+(df.to||'…')+')':' (सभी तारीखें)');
+  return a;
+}
+function compSum(list){ var o={n:0,c2:0,c3:0,c5:0}; list.forEach(function(x){o.n+=x.c1;o.c2+=x.c2;o.c3+=x.c3;o.c5+=x.c5}); var d=o.c2+o.c3+o.c5; o.pct=d?o.c2*100/d:null; o.over=o.c5; return o; }
+function compOf(x,ps){ return compSum(x.A60.stations.concat(x.A90.stations).filter(function(s){return !ps||s.ps===ps})); }
+function p1(v){ return v===null?'—':v.toFixed(1)+'%'; }
+function chg(a,b){ return a?(b-a)*100/a:null; }
+function chgTxt(m){ return m===null?'तुलना उपलब्ध नहीं':(m>0?'▲ ':m<0?'▼ ':'')+Math.abs(m).toFixed(1)+'% गत वर्ष से'; }
+function card(s,x,y,label,value,sub,color){
+  s.addShape('rect',{x:x,y:y,w:3,h:2.5,fill:{color:'F3F5FA'}}); s.addShape('rect',{x:x,y:y,w:3,h:0.12,fill:{color:color}});
+  txt(s,label,x+0.1,y+0.3,2.8,0.5,{fontSize:14,color:'1F2A5E',align:'center',bold:true});
+  txt(s,String(value),x+0.1,y+0.85,2.8,0.9,{fontSize:40,bold:true,color:color,align:'center'});
+  txt(s,sub,x+0.1,y+1.8,2.8,0.5,{fontSize:12,color:'555555',align:'center'});
+}
+function grid(s,head,body,y){
+  var w=12.5, first=3.2, cw=[first].concat(head.slice(1).map(function(){return (w-first)/(head.length-1)}));
+  var t=[head.map(function(h){return {text:h,options:{bold:true,color:'FFFFFF',fill:{color:'1F2A5E'}}}})].concat(body.map(function(r){return r.map(function(c){return typeof c==='object'&&c?c:{text:String(c)}})}));
+  s.addTable(t,{x:0.4,y:y||1.2,w:w,colW:cw,fontFace:F,fontSize:body.length>14?10:12,align:'center',valign:'middle',rowH:body.length>14?0.25:0.36,border:{type:'solid',color:'D5DBE8',pt:0.5},margin:0.02});
+}
+function tone(v,good,bad,low){ if(v===null) return {text:'—'}; var g=low?v<=good:v>=good, b=low?v>=bad:v<=bad; return {text:p1(v),options:{bold:true,fill:{color:g?'DCFCE7':b?'FEE2E2':'FEF9C3'}}}; }
+function headRows(x,cats,key){ return cats.map(function(k){ var f=function(r){return r[key]===k}; return [String(k),x.cnt(x.Y-2,f),x.cnt(x.Y-1,f),x.cnt(x.Y,f)]; }).filter(function(r){return r[1]+r[2]+r[3]>0}).sort(function(a,b){return b[3]-a[3]}); }
+function advFront(P,x){
+  var Y=x.Y, mn=MONTHS[x.M-1], a=x.cnt(Y-1), b=x.cnt(Y), pend=x.cnt(Y,function(r){return r.disposal==='Pending'}), C=compOf(x);
+  var wa=[x.cnt(Y-1,x.has('wa')),x.cnt(Y,x.has('wa'))], sll=[x.cnt(Y-1,x.has('sll')),x.cnt(Y,x.has('sll'))], ipc=[x.cnt(Y-1,x.has('ipc')),x.cnt(Y,x.has('ipc'))];
+  var s=page(P,'एक नज़र में : प्रमुख KPI (जनवरी–'+mn+' '+Y+')');
+  var k=[['कुल दर्ज प्रकरण',b,chgTxt(chg(a,b)),'1F2A5E'],['BNS / IPC',ipc[1],chgTxt(chg(ipc[0],ipc[1])),'1D7391'],['महिला अत्याचार',wa[1],chgTxt(chg(wa[0],wa[1])),'B91C1C'],['SLL कार्यवाही',sll[1],chgTxt(chg(sll[0],sll[1])),'15803D'],
+    ['निस्तारण %',p1(b?(b-pend)*100/b:null),'वर्ष में दर्ज FIR','15803D'],['लंबित प्रकरण',pend,'वर्ष में दर्ज FIR','C55A11'],['60/90 अनुपालना',p1(C.pct),C.n?'सीमा पार लंबित: '+C.over:'डेटा उपलब्ध नहीं','1D7391'],['वांछित अपराधी',x.W.length||'—',x.W.length?'वर्तमान स्थिति':'रजिस्टर लोड नहीं','B91C1C']];
+  k.forEach(function(c,i){ card(s,0.4+(i%4)*3.17,1.35+Math.floor(i/4)*2.75,c[0],c[1],c[2],c[3]); });
+  /* मुख्य निष्कर्ष */
+  var H=headRows(x,IPC_CATS,'ipc').concat(headRows(x,WA_CATS,'wa'));
+  var up=H.filter(function(r){return r[3]>r[2]}).sort(function(p,q){return (q[3]-q[2])-(p[3]-p[2])}).slice(0,4);
+  var st=ALL_PS_EN.map(function(p){var t=x.cnt(Y,null,p), q=x.cnt(Y,function(r){return r.disposal==='Pending'},p); return {n:hi(p),t:t,pc:t?q*100/t:0}}).filter(function(o){return o.t}).sort(function(p,q){return q.pc-p.pc}).slice(0,3);
+  var L=['कुल प्रकरण '+a+' से '+b+' ('+chgTxt(chg(a,b))+')'];
+  if(up.length) L.push('सर्वाधिक वृद्धि: '+up.map(function(r){return r[0]+' (+'+(r[3]-r[2])+')'}).join(', '));
+  if(st.length) L.push('लंबित प्रतिशत में ऊपर: '+st.map(function(o){return o.n+' ('+p1(o.pc)+')'}).join(', '));
+  if(C.n) L.push('60/90 दिवस: '+C.over+' प्रकरण समय-सीमा पार कर लंबित');
+  if(up.length) L.push('कार्य बिन्दु: बढ़े हुए अपराध शीर्षों की वृत्ताधिकारी स्तर पर समीक्षा');
+  if(st.length) L.push('कार्य बिन्दु: ऊपर दर्शाए थानों में लंबित निस्तारण का साप्ताहिक लक्ष्य');
+  var f=page(P,'मुख्य निष्कर्ष एवं कार्य बिन्दु');
+  L.forEach(function(t,i){ var yy=1.3+i*0.9; f.addShape('rect',{x:0.5,y:yy,w:0.12,h:0.72,fill:{color:i<4?'1D7391':'C55A11'}}); f.addShape('rect',{x:0.62,y:yy,w:12.2,h:0.72,fill:{color:'F3F5FA'}}); txt(f,t,0.8,yy,11.9,0.72,{fontSize:15,color:'1B1B1B',valign:'middle'}); });
+  var tr=page(P,'माहवार अपराध प्रवृत्ति (जनवरी–'+mn+')');
+  tr.addChart('line',[Y-2,Y-1,Y].map(function(y){return {name:String(y),labels:MONTHS.slice(0,x.M),values:MONTHS.slice(0,x.M).map(function(_,i){return dbRecords.filter(function(r){return r.year===y&&r.month===i+1}).length})}}),{x:0.5,y:1.3,w:12.3,h:5.5,chartColors:['1F2A5E','1D7391','F5A623'],showLegend:true,legendPos:'b',showValue:true,dataLabelFontSize:9,lineSize:3});
+  [['प्रमुख BNS/IPC अपराध शीर्ष',IPC_CATS,'ipc'],['महिला अत्याचार : शीर्षवार',WA_CATS,'wa']].forEach(function(h){
+    var R=headRows(x,h[1],h[2]).slice(0,15); if(!R.length) return;
+    grid(page(P,h[0]+' (जनवरी–'+mn+')'),['अपराध शीर्ष',String(Y-2),String(Y-1),String(Y),'% परि.'],R.map(function(r){var m=chg(r[2],r[3]); return r.concat([m===null?'—':{text:(m>0?'+':'')+m.toFixed(1)+'%',options:{bold:true,color:m>0?'B91C1C':'15803D'}}])}));
+  });
+}
+function advLimit(P,x,L){
+  var a=L===60?x.A60:x.A90, S=a.stations.filter(function(o){return o.c1>0}); if(!S.length) return false;
+  S.sort(function(p,q){return (p.rank==='-'?99:p.rank)-(q.rank==='-'?99:q.rank)});
+  var T=compSum(S), sum=function(k){return S.reduce(function(t,o){return t+o[k]},0)};
+  var line=function(n,rk,c1,c2,c3,c4,c5,pct){return [String(rk),n,c1,c2,c3,c4,c5,tone(c2+c3+c5?pct:null,75,50)]};
+  var head=['रैंक','थाना / वृत्त','कुल','सीमा में निस्तारित','बाद में निस्तारित','सीमा में लंबित','सीमा पार लंबित','अनुपालना %'];
+  grid(page(P,L+' दिवस निस्तारण अनुपालना : थानावार',a.note),head,S.map(function(o){return line(o.hi,o.rank,o.c1,o.c2,o.c3,o.c4,o.c5,o.compPct)}).concat([line('योग','',T.n,T.c2,T.c3,sum('c4'),T.c5,T.pct)]));
+  grid(page(P,L+' दिवस निस्तारण अनुपालना : वृत्तवार',a.note),head,a.circles.map(function(o){return line(o.circle,o.rank,o.c1,o.c2,o.c3,o.c4,o.c5,o.compPct)}));
+  return true;
+}
+/* 1 वर्ष से अधिक: पोर्टल के अपराध शाखा प्रारूप वाली ही सूची (रिपोर्ट माह के अंत तक) */
+function advOldList(END){
+  var out=[]; ALL_PS_EN.forEach(function(p){ buildApradhListFromFDC('pending',hi(p),END).forEach(function(r){ var m=String(r.fir).match(/(\d{2})\.(\d{2})\.(\d{4})/); out.push({ps:p,fir:r.fir,sec:r.dhara,io:r.ao,reg:m?new Date(+m[3],+m[2]-1,+m[1]):null}) }) });
+  return out;
+}
+function advOld(P,old){
+  if(!old.length) return false;
+  old=old.slice().sort(function(a,b){return a.reg-b.reg});
+  var by={}; old.forEach(function(r){var y=r.reg?r.reg.getFullYear():'—'; by[y]=(by[y]||0)+1});
+  var ys=Object.keys(by).sort(), s=page(P,'1 वर्ष से अधिक पेंडिंग — FIR वर्षवार (कुल '+old.length+')','FIR Current Status · अपराध शाखा प्रारूप के अनुसार');
+  bar(s,'FIR वर्षवार लंबित',ys,ys.map(function(y){return by[y]}),['C0392B'],0.6,1.7,12,5);
+  var N=12, pages=Math.ceil(old.length/N);
+  for(var i=0;i<pages;i++) grid(page(P,'1 वर्ष से अधिक पेंडिंग प्रकरण सूची ('+(i+1)+'/'+pages+')','सबसे पुराने प्रकरण पहले'),['थाना','FIR संख्या व दिनांक','धारा','अनुसंधान अधिकारी'],old.slice(i*N,(i+1)*N).map(function(r){return [hi(r.ps),r.fir,String(r.sec||'').slice(0,70),r.io||'—']}));
+  return true;
+}
+function advBack(P,x){
+  var Y=x.Y, open=x.G.filter(function(r){return r[5]===0}), io={};
+  open.forEach(function(r){ var k=(r[8]||'IO अंकित नहीं')+'|'+r[0]; var o=io[k]=io[k]||{n:0,o:0}; o.n++; if(r[7]>+r[1]) o.o++; });
+  var I=Object.keys(io).sort(function(a,b){return io[b].o-io[a].o||io[b].n-io[a].n}).slice(0,12);
+  if(I.length) grid(page(P,'अनुसंधान अधिकारीवार लंबित (60/90) — शीर्ष 12','वर्ष '+Y+' में दर्ज · स्थिति आज की'),['अनुसंधान अधिकारी','थाना','लंबित','सीमा पार'],I.map(function(k){var a=k.split('|'); return [a[0],hi(a[1].toUpperCase()),io[k].n,{text:String(io[k].o),options:{bold:true,color:'B91C1C'}}]}));
+  if(typeof szRows==='function'&&typeof SZ_DEF!=='undefined') ['ndps','excise','arms','gambling','mining'].forEach(function(C){
+    if(!SZ_DEF[C]) return; var F2=SZ_DEF[C].f.filter(function(f){return f[2]==='n'||f[2]==='f'}).slice(0,8), tot={}, n=0;
+    ALL_PS_EN.forEach(function(p){for(var m=1;m<=x.M;m++) szRows(C,p,Y,m).forEach(function(r){n++; F2.forEach(function(f){tot[f[0]]=(tot[f[0]]||0)+(parseFloat(r[f[0]])||0)})})});
+    if(!n) return; var s=page(P,SZ_DEF[C].t+' : गिरफ्तारी व जप्ती (जनवरी–'+MONTHS[x.M-1]+' '+Y+')');
+    [['प्रकरण',n]].concat(F2.map(function(f){return [f[1],Math.round((tot[f[0]]||0)*100)/100]})).slice(0,8).forEach(function(c,i){ card(s,0.4+(i%4)*3.17,1.35+Math.floor(i/4)*2.75,c[0],c[1].toLocaleString('en-IN'),'संचयी','1D7391'); });
+  });
+  if(x.W.length){ var by={}; x.W.forEach(function(r){var k=r.s||'—'; by[k]=(by[k]||0)+1}); var k2=Object.keys(by).sort(function(a,b){return by[b]-by[a]}).slice(0,18);
+    bar(page(P,'वांछित अपराधी : थानावार (कुल '+x.W.length+')','पोर्टल रजिस्टर · वर्तमान स्थिति'),'वांछित संख्या',k2.map(function(k){return ALL_PS_EN.indexOf(String(k).toUpperCase())>-1?hi(String(k).toUpperCase()):String(k)}),k2.map(function(k){return by[k]}),['B91C1C'],0.5,1.7,12.3,5); }
+  var rows=ALL_PS_EN.map(function(p){ var a=x.cnt(Y-1,null,p), b=x.cnt(Y,null,p), q=x.cnt(Y,function(r){return r.disposal==='Pending'},p), c=compOf(x,p);
+    return [hi(p),a,b,tone(chg(a,b),0,10,true),tone(b?(b-q)*100/b:null,75,50),tone(c.pct,75,50)]; });
+  grid(page(P,'थाना स्कोरकार्ड','हरा: अच्छा · पीला: निगरानी · लाल: तुरंत ध्यान'),['थाना',String(Y-1),String(Y),'अपराध परिवर्तन','निस्तारण %','60/90 अनुपालना'],rows);
+}
+
 window.dkPptMake=function(){
   if(typeof PptxGenJS==='undefined'&&window.dkEnsurePptx) dkEnsurePptx();
   if(typeof PptxGenJS==='undefined'||!dbRecords.length){ alert('डेटा/लाइब्रेरी अभी लोड नहीं हुई'); return; }
@@ -24528,6 +24628,7 @@ window.dkPptMake=function(){
   function ratio(i,j){ return function(v){ return v[j]?v[i]*100/v[j]:null; }; }
   function pf(m){ return m===null?'—':m.toFixed(2)+'%'; }
   function sign(m){ return m===null?'—':(m>0?'+':'')+m.toFixed(2)+'%'; }
+  var X=advCtx(M,Y); advFront(P,X);
   var HEADS=[['बी.एन.एस./भा.द.सं. में दर्ज प्रकरण',function(r){return !!r.ipc},1],['महिलाओं पर अत्याचार के दर्ज प्रकरण',function(r){return !!r.wa},1],['कुल स्थानीय एवं विशेष अधिनियम (SLL)',function(r){return !!r.sll},0],['NDPS Act',function(r){return r.sll==='NDPS Act'},0],['Arms Act',function(r){return r.sll==='Arms Act'},0],['Excise Act',function(r){return r.sll==='Excise Act'},0]];
   HEADS.forEach(function(h){
     var tot=[Y-2,Y-1,Y].map(function(y){return dbRecords.filter(function(r){return r.year===y&&r.month<=M&&h[1](r)}).length});
@@ -24545,7 +24646,8 @@ window.dkPptMake=function(){
   var ST=' (FIR '+mn+' '+Y+' तक · स्थिति आज की)';
   var rows=(hasFdc?buildPendencyRows('fdc'):[]).filter(function(r){return !r.reg||new Date(r.reg)<=END}), by={}; aggregatePendency(rows,Y-1).stations.forEach(function(x){by[x.ps]=x});
   if(!hasFdc) missing('थानावार पेंडिंग अभियोग व पेंडेंसी प्रतिशत'); else themed(P,{note:'स्रोत: FIR Current Status'+ST,title:'थानावार पेंडिंग अभियोग व पेंडेंसी प्रतिशत',head:['थाना','कुल पेंडिंग',(Y-1)+' में दर्ज','पेंडेंसी %'],list:list(function(p){var x=by[p]||{};return [x.pend||0,x.regTarget||0]}),metric:ratio(0,1),show:pf,low:true});
-  function older(p,n){ var d=new Date(END); d.setFullYear(d.getFullYear()-n); return rows.filter(function(r){return r.ps===p&&r.pendingLike&&r.reg&&new Date(r.reg)<d}).length; }
+  var OLD=hasFdc?advOldList(END):[];
+  function older(p,n){ var d=new Date(END); d.setFullYear(d.getFullYear()-n); return OLD.filter(function(r){return r.ps===p&&(n===1||(r.reg&&r.reg<d))}).length; }
   if(!hasFdc) missing('1 वर्ष से अधिक पेंडिंग प्रकरण'); else themed(P,{avg:true,note:'स्रोत: FIR Current Status'+ST,title:'1 वर्ष से अधिक पेंडिंग प्रकरण',head:['थाना','1 वर्ष से अधिक','3 वर्ष से अधिक','पेंडिंग'],list:list(function(p){return [older(p,1),older(p,3)]}),metric:function(v){return v[0]},show:String,low:true,kpi:function(){return []}});
   function up(k){
     var d=EXTRA[k], u=UP[k], head=d?d[0]:u[1], body=d?d.slice(1).filter(function(r){return String(r[0]).trim()&&!/योग/.test(r[0])}):[];
@@ -24556,14 +24658,15 @@ window.dkPptMake=function(){
     themed(P,{title:u[0],head:head,list:body.map(function(r){var v=[];for(var i=1;i<=nums;i++) v.push(+r[i]||0); return {n:r[0],c:byName[String(r[0]).trim()],v:v}}),
       metric:pct?(k===21?ratio(2,0):k===19?ratio(1,0):k===25?ratio(1,0):k===26?ratio(2,0):function(v){return v[0]?v[1]*100/v[0]:null}):null,show:pf,low:k===21});
   }
-  up(11); up(12);
+  up(11); if(!advOld(P,OLD)) up(12);
   [['भगोड़े (299 CrPC)','dhara299'],['उद्घोषित अपराधी','udghoshit'],['स्थाई वारंट','sthayi'],['गिरफ्तारी वारंट','giraftari'],['जमानती वारंट','zamanat'],['कुर्की वारंट','kurki']].forEach(function(w){
     themed(P,{title:w[0]+' : '+Y,head:['थाना','01-01-'+String(Y).slice(2)+' को लंबित','वर्ष में प्राप्त','वर्ष में निस्तारण','वर्तमान लंबित','निस्तारण %'],list:list(function(p){var r=dkWarCalc(hi(p),Y,w[1],M);return r?[r.o,r.p,r.d,r.c]:[0,0,0,0]}),metric:function(v){return v[0]+v[1]?v[2]*100/(v[0]+v[1]):null},show:pf});
   });
   up(19);
   if(!SEARCH_IDX) SEARCH_IDX=buildSearchIndex();
   if(!hasFdc&&!SEARCH_IDX.some(function(e){return e.rm3Kind})) missing('पेंडिंग चालान (CS) एवं एफ.आर. (FR)'); else themed(P,{avg:true,note:'स्रोत: पोर्टल — आज की स्थिति',title:'पेंडिंग चालान (CS) एवं एफ.आर. (FR)',head:['थाना','पेंडिंग CS','पेंडिंग FR','कुल पेंडिंग'],list:list(function(p){return ['pc','pfr'].map(function(k){return SEARCH_IDX.filter(function(e){return e.rm3Kind===k&&(e.ps===p||e.psHi===hi(p))}).length})}),metric:function(v){return v[0]+v[1]},show:String,low:true,kpi:function(t){return [['कुल पेंडिंग',String(t[0]+t[1]),RED]]}});
-  [21,22,23,24,25,26].forEach(up);
+  [21,22,23,24,25,26].forEach(function(k){ if((k===23||k===24)&&advLimit(P,X,k===23?90:60)) return; up(k); });
+  advBack(P,X);
   var ax=page(P,'अनुलग्नक : सभी थानों की तुलनात्मक स्थिति (जनवरी–'+mn+' '+Y+')');
   table(ax,['थाना','BNS/IPC','महिला','SLL','NDPS','Arms','Excise'],list(function(p){return HEADS.map(function(h){return count(p,Y,h[1])})}).map(function(x){return cells([x.n].concat(x.v))}),0.4,12.5);
   P.writeFile({fileName:'मासिक-अपराध-समीक्षा-'+MONTHS[M-1]+'-'+Y+'.pptx'});
