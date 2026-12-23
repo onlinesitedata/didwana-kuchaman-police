@@ -8403,7 +8403,7 @@ function inRange(dateStr, df){
 function buildRowsGeneric(limit, df){
   const out=[];
   GEN.forEach(r=>{
-    if(r[1]!==limit) return;
+    if(r[1]!==limit || r[15]===1) return;
     if(df && !inRange(r[3], df)) return;
     const sc=r[5]; // 0 pending,1 CS,2 FR,3 193(9)
     const disposed = sc!==0;
@@ -8418,6 +8418,7 @@ function buildRowsFDC(limit, df){
     const act1 = FDC.act1[r[4]];
     if(classifyLimitFromText(act1)!==limit) return;
     if(df && !inRange(r[3], df)) return;
+    if(fdcRefusedRow(r) || dkNoInv(ps, r[2], r[11])) return;
     const cst = FDC.cst[r[10]];
     const disposed = (cst==='CHARGE SHEET'||cst==='FINAL REPORT'||cst==='173(8) CrPC/193(9) BNSS'||cst==='REOPEN');
     let dd=null, rd=null;
@@ -8437,6 +8438,7 @@ function buildRowsSAS(limit, df){
     const ps=r[0], regDateStr=r[1], status=r[9], act=r[10]||'', csDateStr=r[11];
     if(classifyLimitFromText(act)!==limit) return;
     if(df && !inRange(regDateStr, df)) return;
+    if(isRefusedText(status) || dkNoInv(ps, r[2], r[15])) return;
     const regDate = regDateStr? new Date(regDateStr): null;
     const csDate = csDateStr? new Date(csDateStr): null;
     // चालान/FR स्थिति होने पर भी चालान-दिनांक न हो तो प्रकरण पेंडिंग माना जाएगा (समय-सीमा आज की तारीख से गिनी जाएगी)
@@ -8461,6 +8463,9 @@ function buildRowsAutoMerge(limit, df){
   });
   const out=[]; const today=new Date();
   map.forEach(({row:r,src})=>{
+    if(src==='gen' && r[15]===1) return;
+    if(src==='fdc' && (fdcRefusedRow(r) || dkNoInv(FDC.ps[r[1]], r[2], r[11]))) return;
+    if(src==='sas' && (isRefusedText(r[9]) || dkNoInv(r[0], r[2], r[15]))) return;
     if(src==='gen'){
       if(r[1]!==limit) return;
       if(df && !inRange(r[3], df)) return;
@@ -9534,6 +9539,19 @@ function firCurrentCat(e){
   if(e.gen) return genCatOf(e.gen[5],e.gen);
   return null;
 }
+/* 60/90 दिवस से बाहर: Generic के FIRs FINAL STATUS में "जांच से इनकार" वाली FIR (किसी भी स्रोत से आए) */
+let _noInv=null, _noInvG=null, _noInvN=0;
+function dkNoInv(ps, fir, id){
+  const g=GEN||[];
+  if(_noInvG!==g || _noInvN!==g.length){
+    _noInv=new Set(); _noInvG=g; _noInvN=g.length;
+    g.forEach(r=>{ if(r[15]!==1) return; const p=String(r[0]||'').trim().toUpperCase(); _noInv.add(recordJoinKey(p,r[2],r[13])); _noInv.add(firJoinKey(p,r[2])); });
+    _noInv.delete(''); _noInv.delete(null); _noInv.delete(undefined);
+  }
+  if(!_noInv.size) return false;
+  const p=String(ps||'').trim().toUpperCase();
+  return _noInv.has(recordJoinKey(p,fir,id)) || _noInv.has(firJoinKey(p,fir));
+}
 function firIsRefused(e){
   if(e.fdc) return fdcRefusedRow(e.fdc);
   if(e.sas) return isRefusedText(e.sas[9]);
@@ -9546,7 +9564,7 @@ function firById(id){ const k='ID#'+normFirId(id); return getFirDB().get(k)||nul
 function normStatusKey(s){
   const t = String(s||'').trim();
   if(!t) return '';
-  if(/refus|रिफ्यूज|रिफ़्यूज|अस्वीकृत/i.test(t)) return 'refuse';
+  if(/refus|रिफ्यूज|रिफ़्यूज|अस्वीकृत|इनकार|इंकार/i.test(t)) return 'refuse';
   if(/re-?\s?open|री-?\s?ओपन|रीओपन|पुनः\s*(?:जांच|अन्वेषण)/i.test(t)) return 'reopen';
   if(/चालान|charge\s*sheet/i.test(t)) return 'chargesheet';
   if(/एफ\s*\.?\s*आर|f\.?\s*r\.?\b|final\s*report/i.test(t)) return 'fr';
@@ -11381,7 +11399,7 @@ function regYearOf(dstr){ if(!dstr) return null; const y=parseInt(String(dstr).s
 
 // pendency status categories: 'ui'=UNDER INVESTIGATION, '173193'=173(8)CrPC/193(9)BNSS, 'reopen'=RE-OPEN
 // REFUSED INVESTIGATION (रिफ्यूज़्ड) — पेंडिंग प्रकरणों में नहीं गिना जाता
-function isRefusedText(s){ return /refus|रिफ्यूज|रिफ़्यूज|अस्वीकृत/i.test(String(s||'')); }
+function isRefusedText(s){ return /refus|रिफ्यूज|रिफ़्यूज|अस्वीकृत|इनकार|इंकार/i.test(String(s||'')); }
 function genCatOf(code,row){ if(code===0) return (row&&row[15]===1)?null:'ui'; if(code===3) return '173193'; return null; }   // row[15]=1: Generic में स्थिति REFUSED
 function fdcCatOf(cst){
   const c=String(cst||'').trim().toUpperCase().replace(/\s+/g,' ');
@@ -18012,6 +18030,7 @@ try{ initDispWordCircle(); }catch(e){}
     function push(ps,fir,regStr,cat,dispVal,sec){
       srcRows++;
       var p=canon(ps); if(!p){ skipped++; return; }
+      if(dkNoInv(ps,fir)) return;
       var reg=parse(regStr);
       if(dedupe){ var k=p+'|'+normFir(fir,reg); if(seen[k]){ dups++; return; } seen[k]=1; }   // पहला स्रोत जीतता है
       if(reg==null){ if(cat!=null) badReg++; return; }
@@ -19504,7 +19523,7 @@ if('serviceWorker' in navigator && /^https?:$/.test(location.protocol)){
   function buildRows(headKey, L, rg){
     var head = HEADS[headKey], today = isoDaysAgo(0), out = [];
     (typeof dbRecords!=='undefined' ? dbRecords : []).forEach(function(r){
-      if(!r.date) return;
+      if(!r.date || dkNoInv(r.ps, r.fir, r.id)) return;
       if(rg.from && r.date < rg.from) return;
       if(rg.to && r.date > rg.to) return;
       var fl = head.f.filter(function(k){ return !!r[k]; });
@@ -23296,7 +23315,7 @@ function nm(p){return (typeof ENG2HI_PS!=='undefined'&&ENG2HI_PS[p])||p}
 window.dkDistSnap=function(){
   var S=window.dkAuth&&dkAuth.ses; if(!S) return;
   var full=function(o){return Object.keys(o).length>S.ps.length};
-  try{var c={};GEN.forEach(function(r){var l=+r[1];if(l!==60&&l!==90)return;var p=up(r[0]);
+  try{var c={};GEN.forEach(function(r){var l=+r[1];if((l!==60&&l!==90)||r[15]===1)return;var p=up(r[0]);
     var x=c[p]||(c[p]={60:[0,0,0,0,0],90:[0,0,0,0,0]}),a=x[l];a[0]++;
     if(+r[5]!==0){if(r[6]!=null&&+r[6]<=l)a[1]++;else a[2]++}else{a[3]++;if(!(r[7]!=null&&+r[7]<=l))a[4]++}});
     if(full(c)){SN.c=c;SN.cAt=new Date().toLocaleString('hi-IN')}}catch(e){}
@@ -23307,7 +23326,7 @@ window.dkDistSnap=function(){
   try{localStorage.setItem(K,JSON.stringify(SN))}catch(e){}
 };
 function mine(){var S=dkAuth.ses,l=S.ps.map(up);
-  return GEN.filter(function(r){return l.indexOf(up(r[0]))>-1&&+r[5]===0&&(+r[1]===60||+r[1]===90)})
+  return GEN.filter(function(r){return l.indexOf(up(r[0]))>-1&&+r[5]===0&&r[15]!==1&&(+r[1]===60||+r[1]===90)})
   .map(function(r){var L=+r[1],d=r[7]==null||r[7]===''?null:+r[7];
     var st=d==null?['दिन अज्ञात','#eeeeee']:d>L?['🔴 सीमा पार ('+(d-L)+' दिन)','#ffcdd2']:d>L-15?['🟠 '+(L-d)+' दिन शेष','#ffe0b2']:['🟢 समय सीमा में','#c8e6c9'];
     return {d:d,bg:st[1],v:[nm(up(r[0])),r[2],r[9]||'',L,d==null?'-':d,st[0]]}})
@@ -24351,9 +24370,9 @@ function year(){ return +((document.getElementById('mcrYear')||{}).value)||new D
 function lastMonth(y){ var d=new Date(); return y<d.getFullYear()?12:d.getMonth()+1; }
 function rec(t,y,m){ var l=loadData(sk('sv','praroop2',t,y,m)); return (l&&l.data)||SRV[t+'|'+y+'|'+m]||null; }
 function n(v){ return parseInt(v,10)||0; }
-function calc(t,y,wk){
+function calc(t,y,wk,upto){
   var r=null;
-  for(var m=1;m<=lastMonth(y);m++){
+  for(var m=1;m<=Math.min(lastMonth(y),upto||12);m++){
     var d=rec(t,y,m), w=d&&d[wk];
     if(!w||!['mah_suru_pending','mah_prapt','tameel','adam_tameel','anya_thana'].some(function(k){return w[k]!==undefined&&w[k]!==''})) continue;
     if(!r) r={o:n(w.mah_suru_pending),p:0,d:0,c:0};
@@ -24468,9 +24487,11 @@ function themed(P,c){
   var kpi=c.kpi?c.kpi(tot):(c.metric&&tot.length?[[c.head[c.head.length-1],c.show(c.metric(tot)),c.low?RED:GREEN]]:[]);
   kpi.slice(0,2).forEach(function(k,i){ var x=5.5+i*1.6; s.addShape('roundRect',{x:x,y:1.7,w:1.5,h:1.5,fill:{color:'F3F5FA'},line:{color:'E1E5EE'},rectRadius:0.08}); txt(s,k[0],x,1.82,1.5,0.4,{bold:true,align:'center',fontSize:11}); txt(s,k[1],x,2.3,1.5,0.7,{bold:true,align:'center',fontSize:22,color:k[2]}); });
   var labels=[],vals=[],cols=[];
+  var nC=DISP_CIRCLE_ORDER.filter(function(cn){return c.list.some(function(x){return x.c===cn})}).length;
+  var ref=c.metric&&tot.length?c.metric(tot)/(c.avg&&nC?nC:1):0;
   if(c.metric) DISP_CIRCLE_ORDER.forEach(function(cn){
     var g=c.list.filter(function(x){return x.c===cn}); if(!g.length) return; var m=c.metric(sum(g)); if(m===null) return;
-    labels.push(cn); vals.push(Math.round(m*100)/100); cols.push((c.low?m<=0||(!c.change&&m<=c.metric(tot)):c.change?m>=0:m>=c.metric(tot))?GREEN:RED);
+    labels.push(cn); vals.push(Math.round(m*100)/100); cols.push((c.low?m<=0||(!c.change&&m<=ref):c.change?m>=0:m>=ref)?GREEN:RED);
   });
   if(vals.length) bar(s,c.circleTitle||('वृत्तवार '+c.head[c.head.length-1]),labels,vals,cols,0.4,4.3,7.9,2.55,'0.00');
   var r=c.metric?c.list.map(function(x){return {x:x,m:c.metric(x.v)}}).filter(function(o){return o.m!==null}):[];
@@ -24517,10 +24538,15 @@ window.dkPptMake=function(){
     themed(P,cfg);
   });
   themed(P,{title:'निस्तारण स्थिति : वर्ष '+Y+' में दर्ज FIR ('+mn+' तक)',head:['थाना','दर्ज','चा.शीट','F.R.','लंबित','निस्तारण %'],list:list(function(p){return [count(p,Y,function(){return true})].concat(['Chargesheet','F.R.','Pending'].map(function(d){return count(p,Y,function(r){return r.disposal===d})}))}),metric:function(v){return v[0]?(v[1]+v[2])*100/v[0]:null},show:pf});
-  var rows=buildPendencyRows('fdc'), by={}; aggregatePendency(rows,Y-1).stations.forEach(function(x){by[x.ps]=x});
-  themed(P,{title:'थानावार पेंडिंग अभियोग व पेंडेंसी प्रतिशत',head:['थाना','कुल पेंडिंग',(Y-1)+' में दर्ज','पेंडेंसी %'],list:list(function(p){var x=by[p]||{};return [x.pend||0,x.regTarget||0]}),metric:ratio(0,1),show:pf,low:true});
-  function older(p,n){ var d=new Date(); d.setFullYear(d.getFullYear()-n); return rows.filter(function(r){return r.ps===p&&r.pendingLike&&r.reg&&new Date(r.reg)<d}).length; }
-  themed(P,{title:'1 वर्ष से अधिक पेंडिंग प्रकरण',head:['थाना','1 वर्ष से अधिक','3 वर्ष से अधिक','पेंडिंग'],list:list(function(p){return [older(p,1),older(p,3)]}),metric:function(v){return v[0]},show:String,low:true,kpi:function(){return []}});
+  var END=new Date(Y,M,0,23,59,59);
+  var hasFdc=!!(typeof FDC!=='undefined'&&FDC.rows&&FDC.rows.length);
+  if(!hasFdc&&!confirm('FIR Current Status डेटा लोड नहीं है — पेंडेंसी की स्लाइड में आँकड़े नहीं आएँगे। फिर भी PPT बनाएँ?')) return;
+  function missing(title){ txt(page(P,title),'FIR Current Status डेटा सिंक नहीं हुआ — आँकड़े उपलब्ध नहीं',0.5,2,12,0.6,{fontSize:18,align:'center'}); }
+  var ST=' (FIR '+mn+' '+Y+' तक · स्थिति आज की)';
+  var rows=(hasFdc?buildPendencyRows('fdc'):[]).filter(function(r){return !r.reg||new Date(r.reg)<=END}), by={}; aggregatePendency(rows,Y-1).stations.forEach(function(x){by[x.ps]=x});
+  if(!hasFdc) missing('थानावार पेंडिंग अभियोग व पेंडेंसी प्रतिशत'); else themed(P,{note:'स्रोत: FIR Current Status'+ST,title:'थानावार पेंडिंग अभियोग व पेंडेंसी प्रतिशत',head:['थाना','कुल पेंडिंग',(Y-1)+' में दर्ज','पेंडेंसी %'],list:list(function(p){var x=by[p]||{};return [x.pend||0,x.regTarget||0]}),metric:ratio(0,1),show:pf,low:true});
+  function older(p,n){ var d=new Date(END); d.setFullYear(d.getFullYear()-n); return rows.filter(function(r){return r.ps===p&&r.pendingLike&&r.reg&&new Date(r.reg)<d}).length; }
+  if(!hasFdc) missing('1 वर्ष से अधिक पेंडिंग प्रकरण'); else themed(P,{avg:true,note:'स्रोत: FIR Current Status'+ST,title:'1 वर्ष से अधिक पेंडिंग प्रकरण',head:['थाना','1 वर्ष से अधिक','3 वर्ष से अधिक','पेंडिंग'],list:list(function(p){return [older(p,1),older(p,3)]}),metric:function(v){return v[0]},show:String,low:true,kpi:function(){return []}});
   function up(k){
     var d=EXTRA[k], u=UP[k], head=d?d[0]:u[1], body=d?d.slice(1).filter(function(r){return String(r[0]).trim()&&!/योग/.test(r[0])}):[];
     var nums=head.length-1-(/%/.test(head[head.length-1])?1:0);
@@ -24532,11 +24558,11 @@ window.dkPptMake=function(){
   }
   up(11); up(12);
   [['भगोड़े (299 CrPC)','dhara299'],['उद्घोषित अपराधी','udghoshit'],['स्थाई वारंट','sthayi'],['गिरफ्तारी वारंट','giraftari'],['जमानती वारंट','zamanat'],['कुर्की वारंट','kurki']].forEach(function(w){
-    themed(P,{title:w[0]+' : '+Y,head:['थाना','01-01-'+String(Y).slice(2)+' को लंबित','वर्ष में प्राप्त','वर्ष में निस्तारण','वर्तमान लंबित','निस्तारण %'],list:list(function(p){var r=dkWarCalc(hi(p),Y,w[1]);return r?[r.o,r.p,r.d,r.c]:[0,0,0,0]}),metric:function(v){return v[0]+v[1]?v[2]*100/(v[0]+v[1]):null},show:pf});
+    themed(P,{title:w[0]+' : '+Y,head:['थाना','01-01-'+String(Y).slice(2)+' को लंबित','वर्ष में प्राप्त','वर्ष में निस्तारण','वर्तमान लंबित','निस्तारण %'],list:list(function(p){var r=dkWarCalc(hi(p),Y,w[1],M);return r?[r.o,r.p,r.d,r.c]:[0,0,0,0]}),metric:function(v){return v[0]+v[1]?v[2]*100/(v[0]+v[1]):null},show:pf});
   });
   up(19);
   if(!SEARCH_IDX) SEARCH_IDX=buildSearchIndex();
-  themed(P,{title:'पेंडिंग चालान (CS) एवं एफ.आर. (FR)',head:['थाना','पेंडिंग CS','पेंडिंग FR','कुल पेंडिंग'],list:list(function(p){return ['pc','pfr'].map(function(k){return SEARCH_IDX.filter(function(e){return e.rm3Kind===k&&(e.ps===p||e.psHi===hi(p))}).length})}),metric:function(v){return v[0]+v[1]},show:String,low:true,kpi:function(t){return [['कुल पेंडिंग',String(t[0]+t[1]),RED]]}});
+  if(!hasFdc&&!SEARCH_IDX.some(function(e){return e.rm3Kind})) missing('पेंडिंग चालान (CS) एवं एफ.आर. (FR)'); else themed(P,{avg:true,note:'स्रोत: पोर्टल — आज की स्थिति',title:'पेंडिंग चालान (CS) एवं एफ.आर. (FR)',head:['थाना','पेंडिंग CS','पेंडिंग FR','कुल पेंडिंग'],list:list(function(p){return ['pc','pfr'].map(function(k){return SEARCH_IDX.filter(function(e){return e.rm3Kind===k&&(e.ps===p||e.psHi===hi(p))}).length})}),metric:function(v){return v[0]+v[1]},show:String,low:true,kpi:function(t){return [['कुल पेंडिंग',String(t[0]+t[1]),RED]]}});
   [21,22,23,24,25,26].forEach(up);
   var ax=page(P,'अनुलग्नक : सभी थानों की तुलनात्मक स्थिति (जनवरी–'+mn+' '+Y+')');
   table(ax,['थाना','BNS/IPC','महिला','SLL','NDPS','Arms','Excise'],list(function(p){return HEADS.map(function(h){return count(p,Y,h[1])})}).map(function(x){return cells([x.n].concat(x.v))}),0.4,12.5);
@@ -24544,7 +24570,7 @@ window.dkPptMake=function(){
 };
 var pg=document.getElementById('mcrBookArea');
 if(pg){
-  var d=new Date(); d.setMonth(d.getMonth()-1);
+  var d=new Date(); d.setDate(1); d.setMonth(d.getMonth()-1);
   pg.insertAdjacentHTML('beforebegin','<div id="pptBox" style="margin:8px 0"><b>📊 मासिक समीक्षा PPT:</b> <select id="pptM">'+MONTHS.map(function(m,i){return '<option value="'+(i+1)+'"'+(i===d.getMonth()?' selected':'')+'>'+m+'</option>'}).join('')+'</select> <input id="pptY" type="number" value="'+d.getFullYear()+'" style="width:80px"> <button class="btn-fill sm" onclick="dkPptTemplate()">⬇️ अपलोड प्रारूप</button> <label class="btn-fill sm">📤 भरा प्रारूप<input type="file" accept=".xlsx" onchange="dkPptUpload(event)" style="display:none"></label> <button class="btn-fill sm" onclick="dkPptMake()">📊 PPT बनाएँ</button></div>');
 }
 })();
