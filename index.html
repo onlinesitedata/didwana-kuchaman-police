@@ -2672,7 +2672,7 @@ html[data-theme="dark"] .us-bar{background:#2C3444}
   </div>
   <div class="wrap">
     <div class="intro" style="border-top-color:#F59E0B">
-      <b>निर्देश:</b> थाना, वर्ष व माह चुनकर नीचे के दोनों प्रारूप भरें। प्रारूप-01 में <b>वारंट प्रकार-वार</b> (सम्मन, जमानती, गिरफ्तारी, कुर्की, स्थायी) और प्रारूप-02 में <b>थानावार समेकित</b> सम्मन/वारंट की सूचना भरें।
+      <b>निर्देश:</b> थाना, वर्ष व माह चुनकर नीचे के दोनों प्रारूप भरें। प्रारूप-01 में <b>वारंट प्रकार-वार</b> (सम्मन, जमानती, गिरफ्तारी, कुर्की, स्थायी, उद्घोषित अपराधी, 299 CrPC) और प्रारूप-02 में <b>थानावार समेकित</b> सम्मन/वारंट की सूचना भरें।
     </div>
 
     <div class="pcard" style="--ca:#128C7E;margin-bottom:14px">
@@ -2709,7 +2709,7 @@ html[data-theme="dark"] .us-bar{background:#2C3444}
     <div class="pcard" style="--ca:#F59E0B">
       <div class="pcard-head"><div class="pcard-icon">📄</div><span class="pcard-badge">प्रारूप-01</span></div>
       <div class="pcard-title">पोक्सो अधिनियम प्रकरणों के गवाहों और आरोपियों के सम्मन/वारंट की प्रभावी तामील की मासिक सूचना</div>
-      <div class="pcard-desc">वारंट प्रकार (सम्मन/जमानती/गिरफ्तारी/कुर्की/स्थायी) × पूर्व पेंडिंग + माह में प्राप्त + निस्तारण + शेष + माह में प्राप्त से निस्तारण + शेष।</div>
+      <div class="pcard-desc">वारंट प्रकार (सम्मन/जमानती/गिरफ्तारी/कुर्की/स्थायी/उद्घोषित अपराधी/299 CrPC) × पूर्व पेंडिंग + माह में प्राप्त + निस्तारण + शेष + माह में प्राप्त से निस्तारण + शेष।</div>
       <div class="pcard-actions">
         <button class="btn-fill amber" onclick="openSummonEntry('praroop1')">📝 डेटा भरें</button>
         <button class="btn-fill sm" style="background:linear-gradient(135deg,#2E7D32,#1B5E20)" onclick="downloadSummon('praroop1')">📥 डाउनलोड</button>
@@ -2720,7 +2720,7 @@ html[data-theme="dark"] .us-bar{background:#2C3444}
     <div class="pcard" style="--ca:#F59E0B">
       <div class="pcard-head"><div class="pcard-icon">📄</div><span class="pcard-badge">प्रारूप-02</span></div>
       <div class="pcard-title">थाने वार सम्पूर्ण सम्मन/वारंट निस्तारण की मासिक सूचना</div>
-      <div class="pcard-desc">वारंट प्रकार (सम्मन/जमानती/गिरफ्तारी/कुर्की/स्थायी) × माह प्रारम्भ पेंडिंग + माह में प्राप्त + योग + तामील + अदम तामील + अन्य थानों को + शेष + प्रतिशत।</div>
+      <div class="pcard-desc">वारंट प्रकार (सम्मन/जमानती/गिरफ्तारी/कुर्की/स्थायी/उद्घोषित अपराधी/299 CrPC) × माह प्रारम्भ पेंडिंग + माह में प्राप्त + योग + तामील + अदम तामील + अन्य थानों को + शेष + प्रतिशत।</div>
       <div class="pcard-actions">
         <button class="btn-fill amber" onclick="openSummonEntry('praroop2')">📝 डेटा भरें</button>
         <button class="btn-fill sm" style="background:linear-gradient(135deg,#2E7D32,#1B5E20)" onclick="downloadSummon('praroop2')">📥 डाउनलोड</button>
@@ -5285,8 +5285,8 @@ function monthizeLabel(label, monthName, year){
 // ============================================================
 // SUMMON/WARRANT ENTRY
 // ============================================================
-const WARRANT_TYPES=['सम्मन','जमानती','गिरफ्तारी','कुर्की','स्थायी'];
-const WARRANT_KEYS=['summon','zamanat','giraftari','kurki','sthayi'];
+const WARRANT_TYPES=['सम्मन','जमानती','गिरफ्तारी','कुर्की','स्थायी','उद्घोषित अपराधी','299 CrPC / 335 BNSS'];
+const WARRANT_KEYS=['summon','zamanat','giraftari','kurki','sthayi','udghoshit','dhara299'];
 
 const SUMMON_SCHEMAS = {
   praroop1:{
@@ -5322,7 +5322,7 @@ const SUMMON_SCHEMAS = {
 
 /** सम्मन/वारंट: पिछले माह के "शेष" (प्रारूप-01) / "माह के अंत में शेष" (प्रारूप-02) को नए माह के
  * "पूर्व में पेंडिंग" / "माह के प्रारम्भ में पेंडिंग" में भर देता है — हर वारंट प्रकार (सम्मन/जमानती/
- * गिरफ्तारी/कुर्की/स्थायी) के लिए अलग-अलग, सिर्फ पहली बार जब उस माह में कोई डेटा सेव न हुआ हो। */
+ * गिरफ्तारी/कुर्की/स्थायी/उद्घोषित अपराधी/299 CrPC) के लिए अलग-अलग, सिर्फ पहली बार जब उस माह में कोई डेटा सेव न हुआ हो। */
 const SUMMON_CARRY_KEYS = {
   praroop1: { openKey:'purv_pending',     closeKey:'shesh' },
   praroop2: { openKey:'mah_suru_pending', closeKey:'mah_end_shesh' }
@@ -5359,7 +5359,7 @@ function openSummonEntry(praroop){
   document.getElementById('entry-help').style.display='block';
   document.getElementById('entry-help').innerHTML=`
     <h3>📋 भरने के निर्देश — ${schema.title}</h3>
-    <div class="help-step"><span class="help-num">1</span><span>प्रत्येक <b>वारंट प्रकार</b> (सम्मन, जमानती, गिरफ्तारी, कुर्की, स्थायी) की पंक्ति में संख्याएँ भरें।</span></div>
+    <div class="help-step"><span class="help-num">1</span><span>प्रत्येक <b>वारंट प्रकार</b> (सम्मन, जमानती, गिरफ्तारी, कुर्की, स्थायी, उद्घोषित अपराधी, 299 CrPC) की पंक्ति में संख्याएँ भरें।</span></div>
     <div class="help-step"><span class="help-num">2</span><span><b>हरे रंग के खाने</b> स्वतः जुड़ते/घटते हैं — इन्हें न भरें।</span></div>
     <div class="help-step"><span class="help-num">3</span><span>सभी खाने भरने के बाद <b>"💾 सेव करें"</b> जरूर दबाएँ।</span></div>`;
 
@@ -24328,6 +24328,164 @@ window.renderMcrBook=function(){
   a.insertAdjacentHTML('beforeend',mcrBookSection('वांछित अपराधी — श्रेणीवार सारांश',t,'वर्तमान स्थिति'));
   return o;
 };
+})();
+</script>
+<script>
+(function(){
+var SRV={}, base=window.renderMcrBook; if(typeof base!=='function') return;
+function norm(x){ return String(x).replace(/न्(?=[तथदध])/g,'ं').replace(/\s+/g,''); }
+function units(){
+  var S=window.dkAuth&&dkAuth.ses;
+  if(!S||S.role==='admin') return THANAS;
+  var h=(S.hi||[]).map(norm); return THANAS.filter(function(t){ return h.indexOf(norm(t))>-1; });
+}
+function year(){ return +((document.getElementById('mcrYear')||{}).value)||new Date().getFullYear(); }
+function lastMonth(y){ var d=new Date(); return y<d.getFullYear()?12:d.getMonth()+1; }
+function rec(t,y,m){ var l=loadData(sk('sv','praroop2',t,y,m)); return (l&&l.data)||SRV[t+'|'+y+'|'+m]||null; }
+function n(v){ return parseInt(v,10)||0; }
+function calc(t,y,wk){
+  var r=null;
+  for(var m=1;m<=lastMonth(y);m++){
+    var d=rec(t,y,m), w=d&&d[wk];
+    if(!w||!['mah_suru_pending','mah_prapt','tameel','adam_tameel','anya_thana'].some(function(k){return w[k]!==undefined&&w[k]!==''})) continue;
+    if(!r) r={o:n(w.mah_suru_pending),p:0,d:0,c:0};
+    r.p+=n(w.mah_prapt); r.d+=n(w.tameel);
+    r.c=(w.mah_end_shesh!==undefined&&w.mah_end_shesh!=='')?n(w.mah_end_shesh):n(w.mah_suru_pending)+n(w.mah_prapt)-n(w.tameel)-n(w.adam_tameel)-n(w.anya_thana);
+  }
+  return r;
+}
+function pct(r){ return r&&(r.o+r.p)?r.d*100/(r.o+r.p):null; }
+function add(a,b){ if(b){ a.o+=b.o; a.p+=b.p; a.d+=b.d; a.c+=b.c; a.has=1; } }
+function td(v,st){ return '<td style="border:1px solid #CBD5E1;padding:4px 6px;text-align:center;'+(st||'')+'">'+v+'</td>'; }
+function row(name,r,color,st){
+  var p=pct(r);
+  return '<tr style="'+(st||'')+'">'+td(name,'text-align:left')+(r?[r.o,r.p,r.d,r.c].map(function(v){return td(v)}).join(''):td('—')+td('—')+td('—')+td('—'))+td(p===null?'—':p.toFixed(2),'font-weight:700;color:'+(color||'#111'))+'</tr>';
+}
+function band(t,color){ return '<tr><td colspan="6" style="border:1px solid #CBD5E1;padding:4px 6px;font-weight:700;color:'+color+'">'+t+'</td></tr>'; }
+function table(wk,y,list){
+  var head='<tr style="background:#22295A;color:#fff">'+['थाना','01-01-'+String(y).slice(2)+' को लंबित','वर्ष में प्राप्त','वर्ष में निस्तारण','वर्तमान लंबित','निस्तारण %'].map(function(x){return td(x,'font-weight:700')}).join('')+'</tr>';
+  var all=list.map(function(t){return {t:t,r:calc(t,y,wk)}}), h='';
+  var rank=all.filter(function(x){return pct(x.r)!==null}).sort(function(a,b){return pct(b.r)-pct(a.r)});
+  if(rank.length>=8){
+    h+=band('TOP 3 — (सर्वाधिक निस्तारण %)','#3B7A2B')+rank.slice(0,3).map(function(x){return row(x.t,x.r,'#3B7A2B')}).join('');
+    h+=band('BOTTOM 5 — (न्यूनतम निस्तारण %)','#C62828')+rank.slice(-5).reverse().map(function(x){return row(x.t,x.r,'#C62828')}).join('');
+  }
+  var dist={o:0,p:0,d:0,c:0};
+  CIRCLES.forEach(function(c){
+    var rows=all.filter(function(x){return c.thanas.indexOf(x.t)>-1}); if(!rows.length) return;
+    var s={o:0,p:0,d:0,c:0};
+    h+=band(c.name,'#22295A')+rows.map(function(x){ add(s,x.r); add(dist,x.r); return row(x.t,x.r); }).join('')+row('वृत्त योग',s.has?s:null,'','background:#E8F4EA;font-weight:700');
+  });
+  h+=row('महायोग',dist.has?dist:null,'','background:#DBEAFE;font-weight:700');
+  return '<table style="width:100%;border-collapse:collapse;font-size:10px">'+head+h+'</table>';
+}
+window.dkWarCalc=calc;
+window.szWarrantPull=async function(btn){
+  if(!isSyncConfigured()){ alert('सर्वर कनेक्ट नहीं है'); return; }
+  btn.disabled=true; var y=year(), fail=0, got=0, ok=units();
+  for(var m=1;m<=lastMonth(y);m++){
+    btn.textContent='⏳ माह '+m+' लाया जा रहा है...';
+    var res=await fetchFromServer('summon','praroop2',y,m);
+    if(!res.ok){ fail++; continue; }
+    (res.rows||[]).forEach(function(r){ if(ok.indexOf(r.thana)>-1&&r.payload&&r.payload.data){ SRV[r.thana+'|'+y+'|'+m]=r.payload.data; got++; } });
+  }
+  renderMcrBook(); alert(got+' थाना-माह की सूचना मिली'+(fail?', '+fail+' माह लाने में त्रुटि':''));
+};
+window.renderMcrBook=function(){
+  var o=base.apply(this,arguments), a=document.getElementById('mcrBookArea'); if(!a) return o;
+  var y=year(), list=units(), filled=0, total=list.length*lastMonth(y);
+  list.forEach(function(t){ for(var m=1;m<=lastMonth(y);m++) if(rec(t,y,m)) filled++; });
+  var old=document.getElementById('warPull'); if(old) old.remove();
+  a.insertAdjacentHTML('beforebegin','<p id="warPull"><button type="button" class="btn-fill sm" onclick="szWarrantPull(this)">🔄 सर्वर से वारंट सूचना लाएँ</button></p>');
+  WARRANT_KEYS.forEach(function(wk,i){
+    var name=WARRANT_TYPES[i]+(wk==='summon'?' तामील':(wk==='udghoshit'||wk==='dhara299')?' प्रकरण':' वारंट');
+    a.insertAdjacentHTML('beforeend',mcrBookSection(name+' — थानावार / वृत्तवार',table(wk,y,list)+'<div style="font-size:9px;margin-top:4px">निस्तारण % = निस्तारण ÷ (01 जनवरी को लंबित + वर्ष में प्राप्त) × 100 · प्राप्त सूचना: '+filled+'/'+total+' थाना-माह</div>','वर्ष '+y));
+  });
+  return o;
+};
+})();
+</script>
+<script>
+(function(){
+var NAVY='0F2557';
+var UP={11:['पेंडिंग प्रकरणों के कारण',['कारण','संख्या'],0],12:['1 वर्ष से अधिक पेंडिंग — अपराध श्रेणी व FIR वर्ष',['क्र.','अपराध श्रेणी — उपश्रेणी','2017','2020','2021','2022','2023','2024','2025','योग'],0],
+19:['मालखाना में जब्त सामान',['थाना','योग (शेष+प्राप्त)','निस्तारित','अंत में शेष','निस्तारण %'],1],21:['CCTNS शिकायतें — निस्तारण स्थिति',['इकाई','कुल दर्ज','निस्तारित','लंबित','लंबित %'],1],
+22:['लंबित CCTNS शिकायतें — अवधि अनुसार',['इकाई','30 दिन से कम','30–90 दिन','90–180 दिन','180–365 दिन','कुल लंबित'],1],23:['90 दिवस निस्तारण अनुपालना',['थाना','90 दिन योग्य','निस्तारित','बाद निस्तारित','लंबित >90','अनुपालना %'],1],
+24:['60 दिवस निस्तारण अनुपालना',['थाना','60 दिन योग्य','निस्तारित','बाद निस्तारित','लंबित >60','अनुपालना %'],1],25:['ई-समन : तामील की स्थिति',['थाना','कुल प्राप्त','ई-तामील','नॉन-कम्प्लायंट','पेंडिंग','ई-तामील %'],1],26:['ई-साक्ष्य : e-Sakshya SID सृजन',['थाना','कुल FIR','e-Sakshya SID','SID वाली FIR','SID सृजन %'],1]};
+var EXTRA={};
+function hi(p){return ENG2HI_PS[p]||p}
+function pc(a,b){return b?(a*100/b).toFixed(2):'—'}
+function chg(a,b){return a?((b-a)*100/a).toFixed(1)+'%':'—'}
+/* थानावार → वृत्त योग → जिला योग; vals(ps) संख्याएँ, tail(संख्याएँ) प्रतिशत */
+function grouped(vals,tail){
+  var out=[], dist=null;
+  function add(a,b){return a?a.map(function(v,i){return v+b[i]}):b.slice()}
+  function row(l,v,st){ return {st:st,c:[l].concat(v,tail?tail(v):[])}; }
+  DISP_CIRCLE_ORDER.forEach(function(c){
+    var sum=null; ALL_PS_EN.filter(function(p){return dispCircleOf(p)===c}).forEach(function(p){ var v=vals(p); sum=add(sum,v); out.push(row(hi(p),v)); });
+    if(sum){ out.push(row(c+' वृत्त योग',sum,1)); dist=add(dist,sum); }
+  });
+  if(dist) out.push(row('जिला योग',dist,2)); return out;
+}
+function slide(P,title,head,rows){
+  var per=17;
+  for(var i=0;i<Math.max(rows.length,1);i+=per){
+    var s=P.addSlide(); s.addShape('rect',{x:0,y:0,w:13.33,h:0.8,fill:{color:NAVY}});
+    s.addText(title+(i?' (जारी)':''),{x:0.3,y:0.1,w:12.7,h:0.6,color:'FFFFFF',bold:true,fontSize:20});
+    var t=[head.map(function(x){return {text:x,options:{bold:true,color:'FFFFFF',fill:{color:NAVY}}}})];
+    rows.slice(i,i+per).forEach(function(r){ t.push(r.c.map(function(x){return {text:String(x),options:{bold:!!r.st,fill:{color:r.st===2?'DBEAFE':r.st?'E8F4EA':'FFFFFF'}}}})); });
+    s.addTable(t,{x:0.3,y:0.95,w:12.7,fontSize:11,align:'center',border:{type:'solid',color:'CBD5E1',pt:0.5},rowH:0.33});
+  }
+}
+window.dkPptUpload=function(ev){
+  var f=ev.target.files[0]; if(!f) return; var rd=new FileReader();
+  rd.onload=function(){ var wb=XLSX.read(rd.result,{type:'array'}); wb.SheetNames.forEach(function(n){ var k=parseInt(n,10); if(UP[k]) EXTRA[k]=XLSX.utils.sheet_to_json(wb.Sheets[n],{header:1,defval:''}); }); alert('अपलोड हुई शीट: '+Object.keys(EXTRA).join(', ')); };
+  rd.readAsArrayBuffer(f);
+};
+window.dkPptTemplate=function(){
+  var wb=XLSX.utils.book_new();
+  Object.keys(UP).forEach(function(k){ var u=UP[k], a=[u[1]]; if(u[2]) ALL_PS_EN.forEach(function(p){a.push([hi(p)])}); XLSX.utils.book_append_sheet(wb,XLSX.utils.aoa_to_sheet(a),k); });
+  XLSX.writeFile(wb,'PPT-अपलोड-प्रारूप.xlsx');
+};
+window.dkPptMake=function(){
+  if(typeof PptxGenJS==='undefined'&&window.dkEnsurePptx) dkEnsurePptx();
+  if(typeof PptxGenJS==='undefined'||!dbRecords.length){ alert('डेटा/लाइब्रेरी अभी लोड नहीं हुई'); return; }
+  var M=+document.getElementById('pptM').value, Y=+document.getElementById('pptY').value, P=new PptxGenJS();
+  P.defineLayout({name:'W',width:13.33,height:7.5}); P.layout='W';
+  var period=MONTHS[M-1]+' '+Y+' (जनवरी–'+MONTHS[M-1]+')';
+  var c=P.addSlide(); c.background={color:NAVY}; c.addText('मासिक अपराध समीक्षा\nMONTHLY CRIME REVIEW\nजिला डीडवाना-कुचामन\n'+period,{x:0.5,y:1.5,w:12.3,h:4.5,color:'FFFFFF',fontSize:32,bold:true,align:'center'});
+  function count(p,y,f){ return dbRecords.filter(function(r){return r.ps===p&&r.year===y&&r.month<=M&&f(r)}).length; }
+  var HEADS=[['बी.एन.एस./भा.द.सं. प्रकरण',function(r){return !!r.ipc}],['महिलाओं पर अत्याचार',function(r){return !!r.wa}],['स्थानीय एवं विशेष अधिनियम (SLL)',function(r){return !!r.sll}],['NDPS Act',function(r){return r.sll==='NDPS Act'}],['Arms Act',function(r){return r.sll==='Arms Act'}],['Excise Act',function(r){return r.sll==='Excise Act'}]];
+  HEADS.forEach(function(h){
+    var tot=[Y-2,Y-1,Y].map(function(y){return dbRecords.filter(function(r){return r.year===y&&r.month<=M&&h[1](r)}).length});
+    var s=P.addSlide(); s.addText(h[0]+' | '+(Y-2)+'–'+Y,{x:0.3,y:0.2,w:12.7,h:0.6,fontSize:22,bold:true,color:NAVY});
+    s.addChart('bar',[{name:'प्रकरण',labels:[String(Y-2),String(Y-1),String(Y)],values:tot}],{x:1.5,y:1,w:10,h:5.8,showValue:true,chartColors:[NAVY]});
+    slide(P,h[0]+' — थानावार/वृत्तवार',['थाना',String(Y-1),String(Y),'% परि.'],grouped(function(p){return [count(p,Y-1,h[1]),count(p,Y,h[1])]},function(v){return [chg(v[0],v[1])]}));
+  });
+  var T=function(){return true};
+  slide(P,'निस्तारण स्थिति : वर्ष '+Y+' में दर्ज FIR',['थाना','दर्ज','चा.शीट','F.R.','लंबित','निस्तारण %'],grouped(function(p){return [count(p,Y,T)].concat(['Chargesheet','F.R.','Pending'].map(function(d){return count(p,Y,function(r){return r.disposal===d})}))},function(v){return [pc(v[1]+v[2],v[0])]}));
+  var rows=buildPendencyRows('fdc'), by={}; aggregatePendency(rows,Y-1).stations.forEach(function(x){by[x.ps]=x});
+  slide(P,'थानावार पेंडिंग अभियोग व पेंडेंसी %',['थाना','कुल पेंडिंग','वर्ष '+(Y-1)+' में दर्ज','पेंडेंसी %'],grouped(function(p){var x=by[p]||{};return [x.pend||0,x.regTarget||0]},function(v){return [pc(v[0],v[1])]}));
+  function older(p,n){ var d=new Date(); d.setFullYear(d.getFullYear()-n); return rows.filter(function(r){return r.ps===p&&r.pendingLike&&r.reg&&new Date(r.reg)<d}).length; }
+  slide(P,'1 वर्ष से अधिक पेंडिंग प्रकरण',['थाना','1 वर्ष से अधिक','3 वर्ष से अधिक'],grouped(function(p){return [older(p,1),older(p,3)]}));
+  function up(k){ var d=EXTRA[k]; slide(P,UP[k][0],d?d[0]:UP[k][1],d?d.slice(1).map(function(r){return {c:r}}):[{c:UP[k][1].map(function(x,i){return i?'':'सूचना अपलोड नहीं'})}]); }
+  up(11); up(12);
+  var y=Y;
+  [['भगोड़े (299 CrPC)','dhara299'],['उद्घोषित अपराधी','udghoshit'],['स्थाई वारंट','sthayi'],['गिरफ्तारी वारंट','giraftari'],['जमानती वारंट','zamanat'],['कुर्की वारंट','kurki']].forEach(function(w){
+    slide(P,w[0],['थाना','01-01-'+String(y).slice(2)+' को लंबित','वर्ष में प्राप्त','वर्ष में निस्तारण','वर्तमान लंबित','निस्तारण %'],grouped(function(p){var r=dkWarCalc(hi(p),y,w[1]);return r?[r.o,r.p,r.d,r.c]:[0,0,0,0]},function(v){return [pc(v[2],v[0]+v[1])]}));
+  });
+  up(19);
+  if(!SEARCH_IDX) SEARCH_IDX=buildSearchIndex();
+  slide(P,'पेंडिंग चालान (CS) एवं एफ.आर. (FR)',['थाना','पेंडिंग चालान','पेंडिंग FR','कुल पेंडिंग'],grouped(function(p){return ['pc','pfr'].map(function(k){return SEARCH_IDX.filter(function(e){return e.rm3Kind===k&&(e.ps===p||e.psHi===hi(p))}).length})},function(v){return [v[0]+v[1]]}));
+  [21,22,23,24,25,26].forEach(up);
+  slide(P,'अनुलग्नक : सभी थानों की तुलनात्मक स्थिति ('+Y+')',['थाना','BNS/IPC','महिला अत्याचार','SLL','NDPS','Arms','Excise'],grouped(function(p){return HEADS.map(function(h){return count(p,Y,h[1])})}));
+  P.writeFile({fileName:'मासिक-अपराध-समीक्षा-'+MONTHS[M-1]+'-'+Y+'.pptx'});
+};
+var pg=document.getElementById('mcrBookArea');
+if(pg){
+  var d=new Date(); d.setMonth(d.getMonth()-1);
+  pg.insertAdjacentHTML('beforebegin','<div id="pptBox" style="margin:8px 0"><b>📊 मासिक समीक्षा PPT:</b> <select id="pptM">'+MONTHS.map(function(m,i){return '<option value="'+(i+1)+'"'+(i===d.getMonth()?' selected':'')+'>'+m+'</option>'}).join('')+'</select> <input id="pptY" type="number" value="'+d.getFullYear()+'" style="width:80px"> <button class="btn-fill sm" onclick="dkPptTemplate()">⬇️ अपलोड प्रारूप</button> <label class="btn-fill sm">📤 भरा प्रारूप<input type="file" accept=".xlsx" onchange="dkPptUpload(event)" style="display:none"></label> <button class="btn-fill sm" onclick="dkPptMake()">📊 PPT बनाएँ</button></div>');
+}
 })();
 </script>
 </body>
