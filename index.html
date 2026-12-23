@@ -24176,5 +24176,126 @@ html[data-theme="dark"] #szHost tr.sz-saved td,html[data-theme="dark"] #szHost t
   };
 })();
 </script>
+<script>
+(function(){
+if(typeof szSet!=='function') return;
+var PARTS=['eng','desi','beer','hath','spr'], ND=[['ndtt','ट्रैक्टर-ट्रॉली'],['ndtd','डंपर/बड़ा वाहन'],['ndjcb','JCB/मशीन'],['ndq','बजरी (टन)']];
+function admin(){ var S=window.dkAuth&&dkAuth.ses; return !!S&&S.role==='admin'; }
+function num(v){ v=parseFloat(v); return isNaN(v)?0:v; }
+function sib(el,f){ return el.closest('tr').querySelector('[data-f="'+f+'"]'); }
+var set0=szSet;
+/* आबकारी कुल लीटर: हर बोतल = 1 लीटर */
+function sumLit(el){
+  var lit=sib(el,'lit'); if(!lit) return; lit.readOnly=true; lit.style.background='#E2E8F0';
+  var any=false,t=0; PARTS.forEach(function(f){ var x=sib(el,f); if(x&&x.value!==''){ any=true; t+=num(x.value); } });
+  if(any){ var v=String(Math.round(t*100)/100); if(lit.value!==v){ lit.value=v; set0(lit); } }
+}
+szSet=function(el){ set0(el); if(el.getAttribute('data-cat')==='excise'&&PARTS.indexOf(el.getAttribute('data-f'))>-1) sumLit(el); };
+function caseOf(el){
+  var a=function(n){return el.getAttribute(n)};
+  return szRows(a('data-cat'),a('data-ps'),+a('data-y'),+a('data-m')).filter(function(r){return r.ck===a('data-ck')})[0]||{};
+}
+function fixRows(){
+  document.querySelectorAll('#szHost tr.sz-row').forEach(function(tr){
+    var el=tr.querySelector('[data-f]'); if(!el) return;
+    if(el.getAttribute('data-cat')==='excise') sumLit(el);
+    var st=caseOf(el).stc, arr=tr.querySelector('[data-f="arr"]'); if(!arr) return;
+    if(st==='f'||st==='pf'){ if(arr.value!=='0'&&tr.querySelector('[data-f]:not([data-f="arr"])')){ arr.value='0'; set0(arr); } arr.readOnly=true; arr.title='FR प्रकरण — गिरफ्तारी शून्य'; }
+  });
+}
+var rnd=renderSeizure; renderSeizure=function(){ var o=rnd.apply(this,arguments); setTimeout(function(){ fixRows(); addBtn(); },50); setTimeout(fixRows,3000); return o; };
+var sv=szSave; szSave=function(){
+  fixRows(); var bad=[];
+  document.querySelectorAll('#szHost tr.sz-row').forEach(function(tr){
+    var els=[].slice.call(tr.querySelectorAll('[data-f]')); if(!els.some(function(e){return e.value!==''&&!e.readOnly})) return;
+    var c=caseOf(els[0]), arr=tr.querySelector('[data-f="arr"]'); tr.style.outline='';
+    if(arr&&(c.stc==='c'||c.stc==='pc')&&num(arr.value)<1){ bad.push(c.fir); tr.style.outline='2px solid #DC2626'; }
+  });
+  if(bad.length){ alert('चालान (CS) वाले प्रकरण में गिरफ्तारी कम से कम 1 भरें।\nFIR: '+bad.slice(0,15).join(', ')+(bad.length>15?' …':'')); return; }
+  return sv.apply(this,arguments);
+};
+/* सहेजा डेटा डिलीट नहीं होगा */
+var del=szDelRow; szDelRow=function(b){
+  var c=szCtx(), d=szLoad(c.C,b.getAttribute('data-ps'),c.Y,+b.getAttribute('data-m'));
+  if(d.saved&&d.saved[b.getAttribute('data-ck')]){ alert('⚠️ सहेजा गया विवरण डिलीट नहीं किया जा सकता। केवल सुधार कर सकते हैं।'); return; }
+  return del(b);
+};
+var clr=szClearAll; szClearAll=function(){
+  var c=szCtx(), saved=szMonList(c.M).some(function(m){ return szPsList(c.P).some(function(p){ return Object.keys(szLoad(c.C,p,c.Y,m).saved||{}).length; }); });
+  if(saved){ alert('⚠️ इस अवधि में सहेजा गया डेटा है, इसलिए सब मिटाना बंद है।'); return; }
+  return clr();
+};
+if(typeof szUpload==='function'){ var up=szUpload; szUpload=function(ev){ if(!confirm('⚠️ Excel अपलोड से पहले सहेजा गया विवरण बदल सकता है। जारी रखें?')){ ev.target.value=''; return; } return up(ev); }; }
+
+function each(cats,years,fn){
+  cats.forEach(function(C){ years.forEach(function(Y){ ALL_PS_EN.forEach(function(p){ for(var m=1;m<=12;m++) szRows(C,p,Y,m).forEach(function(r){ fn(r,C,p,Y,m); }); }); }); });
+}
+/* खनन: अनिस्तारित / भरना बाकी */
+function mining(){
+  var y=new Date().getFullYear(), pend=[], blank=[];
+  each(['mining'],[y-1,y],function(r,C,p,Y,m){
+    var x={r:r,p:p,y:Y,m:m};
+    if(ND.some(function(n){return num(r[n[0]])>0})) pend.push(x);
+    else if((num(r.veh)||num(r.mach)||num(r.qty))&&ND.every(function(n){return String(r[n[0]])===''})) blank.push(x);
+  });
+  return {pend:pend,blank:blank};
+}
+function modal(title,list){
+  var old=document.getElementById('szPop'); if(old) old.remove();
+  var d=document.createElement('div'); d.id='szPop';
+  d.style.cssText='position:fixed;inset:0;z-index:3000;background:rgba(0,0,0,.55);display:flex;align-items:center;justify-content:center;padding:10px';
+  d.innerHTML='<div style="background:#fff;color:#111;border-radius:12px;max-width:760px;width:100%;max-height:88vh;overflow:auto;padding:14px"><button style="float:right" class="x">✕</button><h3>'+title+' ('+list.length+')</h3>'+
+  list.map(function(x,i){ return '<div data-i="'+i+'" style="border-top:1px solid #ddd;padding:8px 0"><b>'+szEsc(szPsName(x.p))+' · FIR '+szEsc(x.r.fir)+'</b> ('+SZ_MONTHS[x.m-1]+' '+x.y+')<br>'+ND.map(function(n){ return '<label style="display:inline-block;margin:4px 8px 0 0;font-size:12px">अनिस्तारित '+n[1]+'<br><input type="number" min="0" step="any" data-n="'+n[0]+'" value="'+szEsc(x.r[n[0]])+'" style="width:100px"></label>'; }).join('')+' <button class="btn-fill sm s">💾 सहेजें</button></div>'; }).join('')+(list.length?'':'<p>कोई प्रकरण नहीं।</p>')+'</div>';
+  d.onclick=function(e){
+    if(e.target===d||e.target.className==='x') return d.remove();
+    if(!e.target.classList.contains('s')) return;
+    var box=e.target.closest('[data-i]'), x=list[+box.getAttribute('data-i')], s=szLoad('mining',x.p,x.y,x.m);
+    if(s.saved&&s.saved[x.r.ck]&&!confirm('⚠️ पहले से सहेजा विवरण बदलें?')) return;
+    var v=s.vals[x.r.ck]=s.vals[x.r.ck]||{}; box.querySelectorAll('[data-n]').forEach(function(i){ v[i.getAttribute('data-n')]=i.value; });
+    localStorage.setItem(szKey('mining',x.p,x.y,x.m),JSON.stringify(s)); szMarkSaved('mining',x.p,x.y,x.m); szSendCombo('mining',x.p,x.y,x.m,true); e.target.textContent='✅ सहेजा';
+  };
+  document.body.appendChild(d);
+}
+window.szMiningPopup=function(all){ var m=mining(); modal(all?'खनन — निस्तारण सूचना भरें':'खनन — अनिस्तारित प्रकरण', all?m.pend.concat(m.blank):m.pend); };
+function addBtn(){
+  var h=document.getElementById('szHost'); if(!h||document.getElementById('szNdBtn')) return;
+  h.insertAdjacentHTML('beforebegin','<p><button id="szNdBtn" class="btn-fill sm" onclick="szMiningPopup(true)">⛏️ खनन निस्तारण सूचना भरें</button></p>');
+}
+function note(msg,onclick){
+  var b=document.createElement('div'); b.style.cssText='position:fixed;right:10px;bottom:'+(60+document.querySelectorAll('.szNote').length*90)+'px;z-index:2500;max-width:320px;background:#7C2D12;color:#fff;padding:12px;border-radius:10px;cursor:pointer;font-size:13px'; b.className='szNote';
+  b.textContent='🔔 '+msg+' (देखने के लिए दबाएँ)'; b.onclick=function(){ b.remove(); onclick(); }; document.body.appendChild(b);
+}
+function check(){
+  if(!admin()) return;
+  if(!SEARCH_IDX) SEARCH_IDX=buildSearchIndex(); if(!SEARCH_IDX.length) return;
+  var now=new Date(), day=now.toDateString(), ls=localStorage;
+  if(ls.getItem('dkSzDay')!==day){
+    var seen=JSON.parse(ls.getItem('dkSzSeen')||'null'), keys=[], fresh=[];
+    each(['excise','gambling','arms','mining'],[now.getFullYear()],function(r,C){ var k=C+'|'+r.ck; keys.push(k); if(seen&&seen.indexOf(k)<0) fresh.push(k); });
+    if(keys.length){ ls.setItem('dkSzDay',day); ls.setItem('dkSzSeen',JSON.stringify(keys)); }
+    if(fresh.length) note(fresh.length+' नए आबकारी/जुआ/आर्म्स/खनन प्रकरण दर्ज हुए, जप्ती विवरण भरें',function(){ go('seizure'); });
+  }
+  if(Date.now()-(+ls.getItem('dkSzWeek')||0)>7*864e5){
+    var n=mining().pend.length;
+    if(n){ ls.setItem('dkSzWeek',Date.now()); note('खनन के '+n+' प्रकरणों में वाहन/माल का निस्तारण बाकी',function(){ szMiningPopup(false); }); }
+  }
+}
+setTimeout(function(){ try{check()}catch(e){console.error(e)} },20000); setInterval(function(){ try{check()}catch(e){console.error(e)} },600000);
+/* MCR Book: गिरफ्तारी, जप्त मात्रा व वाहन */
+var mcr=window.renderMcrBook;
+if(typeof mcr==='function') window.renderMcrBook=function(){
+  var o=mcr.apply(this,arguments), a=document.getElementById('mcrBookArea'); if(!a) return o;
+  var y=+((document.getElementById('mcrYear')||{}).value)||new Date().getFullYear(), td=function(v){return '<td style="border:1px solid #999;padding:3px;text-align:center">'+v+'</td>'};
+  ['excise','gambling','arms'].forEach(function(C){
+    var F=SZ_DEF[C].f.filter(function(f){return f[2]==='n'||f[2]==='f'}), by={}, tot={n:0};
+    each([C],[y],function(r,c,p){ var b=by[p]=by[p]||{n:0}; b.n++; tot.n++; F.forEach(function(f){ var v=num(r[f[0]]); b[f[0]]=(b[f[0]]||0)+v; tot[f[0]]=(tot[f[0]]||0)+v; }); });
+    var row=function(l,b){ return '<tr>'+td(l)+td(b.n||0)+F.map(function(f){return td(Math.round((b[f[0]]||0)*100)/100)}).join('')+'</tr>'; };
+    var h='<table style="width:100%;border-collapse:collapse;font-size:9px"><tr>'+['थाना','प्रकरण'].concat(F.map(function(f){return f[1]})).map(td).join('')+'</tr>'+ALL_PS_EN.filter(function(p){return by[p]}).map(function(p){return row(szPsName(p),by[p])}).join('')+row('<b>योग</b>',tot)+'</table>';
+    a.insertAdjacentHTML('beforeend',mcrBookSection(SZ_DEF[C].t+' — गिरफ्तारी, जप्ती व वाहन',h,'वर्ष '+y));
+  });
+  return o;
+};
+})();
+</script>
 </body>
 </html>
