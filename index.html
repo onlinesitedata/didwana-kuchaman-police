@@ -24297,5 +24297,38 @@ if(typeof mcr==='function') window.renderMcrBook=function(){
 };
 })();
 </script>
+<script>
+(function(){
+var URL2='https://script.google.com/macros/s/AKfycbwq1l0a6gwxLunFsNfcBkDUUxIPXBrHhy6O3943f25gvA8IknmZxfcwDKu_zvFU1ozmng/exec';
+var ref=document.querySelector('nav button[data-pg="seizure"]');
+if(ref) ref.insertAdjacentHTML('beforebegin','<button type="button" onclick="window.open(\''+URL2+'\',\'_blank\',\'noopener\')">🚔 वांछित अपराधी सांख्यिकी पोर्टल</button>');
+/* थाना/वृत्त: वांछित केवल देखने हेतु; माहवार रिपोर्ट केवल जिला एडमिन */
+function viewOnly(){
+  var S=window.dkAuth&&dkAuth.ses, mark=document.getElementById('wrSnapshotSummary'); if(!mark) return;
+  var pg=mark.closest('.pg'), hide=!!S&&S.role!=='admin', els=[];
+  pg.querySelectorAll('button').forEach(function(b){ if(/अपडेट करें|अपलोड|पुराना डेटा लोड/.test(b.textContent)) els.push(b); });
+  var sh=[].slice.call(pg.querySelectorAll('.sh')).filter(function(x){return x.textContent.indexOf('माहवार विश्लेषण')>-1})[0];
+  if(sh){ els.push(sh); for(var n=sh.nextElementSibling;n&&!n.classList.contains('sh');n=n.nextElementSibling) els.push(n); }
+  els.forEach(function(e){ if(hide){ e.setAttribute('data-vo','1'); e.style.setProperty('display','none','important'); } else if(e.getAttribute('data-vo')){ e.removeAttribute('data-vo'); e.style.display=''; } });
+}
+setInterval(viewOnly,1500);
+/* MCR Book: वांछित अपराधी — श्रेणीवार सारांश */
+var CATS=[['जमानती',/जमानती|bail/i],['गिरफ्तारी',/गिरफ|गिरफ्|arrest/i],['कुर्की',/कुर्क|attach/i],['उद्घोषित अपराधी',/उद्घोषित|उदघोषित|proclaim|\bPO\b/i],['299 CrPC',/299/],['स्थाई वारंट',/स्था[ईयी]+\s*वारंट|permanent/i]];
+var base=window.renderMcrBook; if(typeof base!=='function') return;
+window.renderMcrBook=function(){
+  var o=base.apply(this,arguments), a=document.getElementById('mcrBookArea'); if(!a||!WANTED_DATA.length) return o;
+  var by={}, tot=[];
+  WANTED_DATA.forEach(function(r){
+    var i=CATS.findIndex(function(c){return c[1].test(String(r.ct||''))}); if(i<0) i=CATS.length;
+    var k=r.s||'—'; by[k]=by[k]||[]; by[k][i]=(by[k][i]||0)+1; tot[i]=(tot[i]||0)+1;
+  });
+  var cell=function(v,h){return '<td style="border:1px solid #94A3B8;padding:4px;text-align:center'+(h?';background:#0F2557;color:#fff;font-weight:700':'')+'">'+v+'</td>'};
+  var row=function(l,v){ var s=0,h=''; for(var i=0;i<=CATS.length;i++){ s+=v[i]||0; h+=cell(v[i]||0); } return '<tr>'+cell(l)+h+cell('<b>'+s+'</b>')+'</tr>'; };
+  var t='<table style="width:100%;border-collapse:collapse;font-size:10px"><tr>'+['थाना'].concat(CATS.map(function(c){return c[0]}),['अन्य','योग']).map(function(x){return cell(x,true)}).join('')+'</tr>'+Object.keys(by).sort().map(function(k){return row(szEsc(k),by[k])}).join('')+row('<b>कुल योग</b>',tot)+'</table>';
+  a.insertAdjacentHTML('beforeend',mcrBookSection('वांछित अपराधी — श्रेणीवार सारांश',t,'वर्तमान स्थिति'));
+  return o;
+};
+})();
+</script>
 </body>
 </html>
