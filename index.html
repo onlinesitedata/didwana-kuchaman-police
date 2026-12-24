@@ -24862,5 +24862,36 @@ szSave=function(){
 };
 })();
 </script>
+<script>
+/* विज़िट-लॉग */
+(function(){
+  var LOG_URL='https://script.google.com/macros/s/AKfycbyC0MhQ8-K17Oe0NYII8fu1gYQE6rhs6k1dk0jUZkF3n6CvFeb5tMZSW_-_KYqZDFsCcw/exec';
+  if(LOG_URL.indexOf('https://')!==0) return;
+  var last='', ip='', ipDone=false, ipAsked=false;
+  function getIp(){
+    ipAsked=true;
+    var t=setTimeout(function(){ ipDone=true; },5000);
+    fetch('https://api.ipify.org?format=json',{cache:'no-store'}).then(function(r){ return r.json(); }).then(function(j){ ip=j.ip||''; }).catch(function(){}).then(function(){ clearTimeout(t); ipDone=true; });
+  }
+  function did(){ try{ var v=localStorage.getItem('dkVisitDid'); if(!v){ v=Math.random().toString(36).slice(2,8).toUpperCase(); localStorage.setItem('dkVisitDid',v); } return v; }catch(e){ return ''; } }
+  function send(){
+    var s=window.dkAuth&&window.dkAuth.ses;
+    var gate=document.getElementById('dk-auth-overlay');
+    var sl=document.getElementById('site-lock-overlay');
+    if(!s&&gate&&getComputedStyle(gate).display!=='none') return;
+    if(sl&&getComputedStyle(sl).display!=='none') return;
+    if(!ipAsked) getIp();
+    if(!ipDone) return;
+    var pg=(document.querySelector('.pg.on')||{}).id||'';
+    var key=(s?s.id:'')+'|'+pg;
+    if(key===last) return;
+    last=key;
+    var ua=navigator.userAgent;
+    var br=/Edg/.test(ua)?'Edge':/SamsungBrowser/.test(ua)?'Samsung':/Firefox/.test(ua)?'Firefox':/Chrome/.test(ua)?'Chrome':/Safari/.test(ua)?'Safari':'अन्य';
+    try{ fetch(LOG_URL,{method:'POST',mode:'no-cors',keepalive:true,body:JSON.stringify({unit:s?s.label:'बिना इकाई-लॉगिन',role:s?s.role:'',page:pg,device:/Mobi|Android|iPhone/.test(ua)?'मोबाइल':'कंप्यूटर',browser:br,did:did(),ip:ip})}).catch(function(){}); }catch(e){}
+  }
+  setTimeout(function(){ send(); setInterval(send,3000); },3000);
+})();
+</script>
 </body>
 </html>
