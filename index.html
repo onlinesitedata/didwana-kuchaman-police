@@ -23136,6 +23136,8 @@ function localAcc(){ try{ var j=JSON.parse(localStorage.getItem(LS_ACC)||'null')
 async function loadAccounts(){
   var srv=null, loc=localAcc();
   try{ var r=await fetch('accounts.json?ts='+Date.now(),{cache:'no-store'}); if(r.ok){ var j=await r.json(); if(valid(j)) srv=j; } }catch(e){}
+  var cen=null; try{ var c=await (await fetch(window.DK_ACC_URL+'?ts='+Date.now(),{cache:'no-store'})).json(); if(valid(c.acc)) cen=c.acc; }catch(e){}
+  if(cen){ srv=cen; loc=null; }
   state.serverUpd=srv?(srv.updated||0):0;
   if(srv&&(!loc||(srv.updated||0)>=(loc.updated||0))){ state.acc=srv; state.src='server'; try{ localStorage.setItem(LS_ACC,JSON.stringify(srv)); }catch(e){} }
   else if(loc){ state.acc=loc; state.src='local'; }
@@ -23244,7 +23246,7 @@ function adminRender(){
   h+='<p class="note" style="margin-top:10px;font-size:12px;line-height:1.6"><b>ध्यान दें:</b> पासवर्ड कहीं सादे रूप में सेव नहीं होते — बनते समय केवल एक बार दिखते हैं, उसी समय छापकर/लिखकर सुरक्षित रख लें। यह लॉगिन पोर्टल के पेज व डेटा-दृश्य को इकाई तक सीमित करता है; Google Sheet का अपना शेयरिंग-नियंत्रण अलग है (Sheet की लिंक जिसके पास हो वह Sheet सीधे खोल सकता है)।</p>';
   box.innerHTML=h; if(lastCreds) credsRender();
 }
-function saveAcc(acc){ acc.updated=Date.now(); try{ localStorage.setItem(LS_ACC,JSON.stringify(acc)); }catch(e){ say('सेव में त्रुटि'); } state.acc=acc; if(!state.src) state.src='local'; }
+function saveAcc(acc){ acc.updated=Date.now(); setTimeout(function(){ window.dkPushAcc(acc); },300); try{ localStorage.setItem(LS_ACC,JSON.stringify(acc)); }catch(e){ say('सेव में त्रुटि'); } state.acc=acc; if(!state.src) state.src='local'; }
 function centralCheck(id,pw){ var a=state.acc&&state.acc.accounts&&state.acc.accounts[id]; if(!a) return null; try{ return hashPw(pw,a.s)===a.h; }catch(e){ return null; } }
 function hasUnits(acc){ return !!(acc&&acc.accounts&&Object.keys(acc.accounts).some(function(k){ return k!=='site'&&k!=='adminpw'; })); }
 async function setCentral(id){
@@ -24891,6 +24893,123 @@ szSave=function(){
     try{ fetch(LOG_URL,{method:'POST',mode:'no-cors',keepalive:true,body:JSON.stringify({unit:s?s.label:'बिना इकाई-लॉगिन',role:s?s.role:'',page:pg,device:/Mobi|Android|iPhone/.test(ua)?'मोबाइल':'कंप्यूटर',browser:br,did:did(),ip:ip})}).catch(function(){}); }catch(e){}
   }
   setTimeout(function(){ send(); setInterval(send,3000); },3000);
+})();
+</script>
+<script>
+/* सुधार: MCR वर्ष सूची · IO रैंक · आकर्षक PDF · संपूर्ण पेंडिंग सूची */
+(function(){
+  function E(v){ return String(v==null?'':v).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;'); }
+  function g(id){ return document.getElementById(id); }
+
+  /* 1. MCR: वर्ष सूची डेटा आने पर भी भरे */
+  var oldInit=window.mcrInitSelects;
+  window.mcrInitSelects=function(){
+    if(oldInit) oldInit();
+    var sel=g('mcrYear'); if(!sel) return;
+    var cy=new Date().getFullYear(), have=Array.from(sel.options).map(function(o){ return +o.value; });
+    var all=Array.from(new Set(have.concat(allYears().map(Number),[cy,cy-1,cy-2]))).filter(Boolean).sort(function(a,b){ return b-a; });
+    if(all.length===have.length) return;
+    var keep=sel.value||cy;
+    sel.innerHTML=all.map(function(y){ return '<option value="'+y+'">'+y+'</option>'; }).join('');
+    sel.value=keep;
+  };
+  setInterval(function(){ if(document.querySelector('#mcrBook.pg.on')) window.mcrInitSelects(); },3000);
+
+  /* 2. अनुसंधान अधिकारी के साथ रैंक (RM3H से) */
+  function key(n){ return String(ioBaseKey(n)).toLowerCase(); }
+  var oldBuild=window.scBuildRows;
+  window.scBuildRows=function(){
+    var ranks={};
+    (typeof RM3!=='undefined'&&RM3||[]).forEach(function(r){ var n=key(r[8]||''), k=String(r[9]||'').trim(); if(n&&k) ranks[n]=k; });
+    return oldBuild().map(function(r){ var k=ranks[key(r.io)]; if(r.io&&k&&r.io.indexOf('('+k+')')<0) r.io+=' ('+k+')'; return r; });
+  };
+
+  /* 3+4. PDF और संपूर्ण पेंडिंग सूची */
+  function psNow(){ var s=g('scPs'); return s?s.value:'ALL'; }
+  function pending(){
+    var ps=psNow();
+    return window.scBuildRows().filter(function(r){ return r.cat!=='pc'&&r.cat!=='pfr'&&(ps==='ALL'||r.ps===ps); })
+      .sort(function(a,b){ return a.psHi.localeCompare(b.psHi,'hi')||String(a.reg).localeCompare(String(b.reg)); });
+  }
+  function table(rows){
+    var h=['क्र.','पुलिस थाना','FIR नं./वर्ष','दर्ज दिनांक','धारा','अपराध श्रेणी','अनुसंधान अधिकारी (रैंक)','स्थिति'];
+    return '<table class="fx"><thead><tr>'+h.map(function(x){ return '<th>'+x+'</th>'; }).join('')+'</tr></thead><tbody>'+rows.map(function(r,i){
+      return '<tr><td>'+[i+1,E(r.psHi),E(r.fir),E(scFmtDate(r.reg)),r.secLines.map(E).join('<br>')||'—',E(r.catHi),E(r.io||'—'),E(r.statusHi)].join('</td><td>')+'</td></tr>'; }).join('')+'</tbody></table>';
+  }
+  var CSS='.fx{width:100%;border-collapse:collapse;font-size:11px}.fx th{background:#1F2D4D;color:#fff}.fx th,.fx td{border:1px solid #9aa4b8;padding:4px 6px;text-align:left;vertical-align:top}.fx tbody tr:nth-child(even){background:#eef1f8;color:#111}';
+  function pdf(title,body){
+    var w=window.open('','_blank'); if(!w){ alert('पॉप-अप की अनुमति दें, फिर दोबारा दबाएँ।'); return; }
+    w.document.write('<!DOCTYPE html><meta charset="utf-8"><title>'+E(title)+'</title><style>@page{size:A4 landscape;margin:10mm}*{-webkit-print-color-adjust:exact;print-color-adjust:exact}body{font-family:"Noto Sans Devanagari",Mangal,sans-serif;color:#111;background:#fff}header{text-align:center;border:3px double #8B1A1A;padding:8px;margin-bottom:10px}h1{font-size:18px;color:#8B1A1A;margin:0}h2{font-size:14px;color:#1F2D4D}thead{display:table-header-group}tr{break-inside:avoid}'+CSS+'</style><header><h1>कार्यालय पुलिस अधीक्षक, डीडवाना-कुचामन</h1><div>'+E(title)+' · दिनांक '+new Date().toLocaleDateString('en-GB')+'</div></header>'+body);
+    w.document.close(); setTimeout(function(){ w.focus(); w.print(); },600);
+  }
+  function scope(){ return (psNow()==='ALL'?'सम्पूर्ण जिला':(ENG2HI_PS[psNow()]||psNow()))+(window._scAsOf?' · '+scFmtDate(window._scAsOf)+' की स्थिति':''); }
+  var host=g('scHost'); if(!host) return;
+  var bar=document.createElement('div');
+  bar.style.cssText='display:flex;gap:8px;flex-wrap:wrap;margin:10px 0';
+  bar.innerHTML='<style>'+CSS+'</style><button class="btn-fill" id="fxAll">📋 संपूर्ण पेंडिंग सूची देखें</button><button class="btn-fill" id="fxAllPdf">📄 संपूर्ण सूची PDF</button><button class="btn-fill" id="fxScPdf">📄 विशेष सारणियाँ PDF</button>';
+  var box=document.createElement('div'); box.style.overflowX='auto';
+  host.parentNode.insertBefore(bar,host); host.parentNode.insertBefore(box,host);
+  g('fxAll').onclick=function(){ if(box.innerHTML){ box.innerHTML=''; return; } var r=pending(); box.innerHTML='<h3>कुल पेंडिंग प्रकरण: '+r.length+' ('+E(scope())+')</h3>'+table(r); };
+  if(g('scPs')) g('scPs').addEventListener('change',function(){ box.innerHTML=''; });
+  g('fxAllPdf').onclick=function(){ var r=pending(); pdf('संपूर्ण पेंडिंग प्रकरण ('+r.length+') — '+scope(),table(r)); };
+  g('fxScPdf').onclick=function(){
+    var all=window.scBuildRows(), body=SC_TABLES.map(function(d){ var s=scSelect(d,all,psNow()); return '<h2>सारणी '+d.n+'. '+E(scTitle(d,s.mo))+' ('+s.rows.length+')</h2>'+table(s.rows); }).join('');
+    pdf('विशेष पेंडिंग प्रकरण — '+scope(),body);
+  };
+})();
+</script>
+<script>
+/* पासवर्ड: सभी डिवाइस पर लागू करना व बदलाव-सूची */
+window.DK_ACC_URL='https://script.google.com/macros/s/AKfycbyC0MhQ8-K17Oe0NYII8fu1gYQE6rhs6k1dk0jUZkF3n6CvFeb5tMZSW_-_KYqZDFsCcw/exec';
+(function(){
+  var box;
+  function note(t){ if(box) box.querySelector('p').textContent=t; }
+  window.dkPushAcc=async function(acc){
+    var key=sessionStorage.getItem('dkPubKey')||prompt('सभी डिवाइस पर लागू करने के लिए PUBLISH KEY डालें');
+    if(!key){ alert('पासवर्ड अभी सिर्फ़ इसी डिवाइस पर बदला है।'); return; }
+    try{
+      var j=await (await fetch(window.DK_ACC_URL,{method:'POST',body:JSON.stringify({key:key,acc:acc})})).json();
+      if(!j.ok) throw 0;
+      sessionStorage.setItem('dkPubKey',key); alert('✅ नया पासवर्ड सभी डिवाइस के लिए लागू हो गया।'); show();
+    }catch(e){ sessionStorage.removeItem('dkPubKey'); alert('⚠️ लागू नहीं हुआ (कुंजी या इंटरनेट जाँचें)। दूसरे डिवाइस पर पुराना पासवर्ड चालू है।'); }
+  };
+  async function show(){
+    try{
+      var j=await (await fetch(window.DK_ACC_URL+'?ts='+Date.now(),{cache:'no-store'})).json();
+      note(j.log.length?j.log.map(function(x){ return new Date(x.t).toLocaleString('en-GB')+' — '+x.ids; }).join('\n'):'अभी कोई बदलाव दर्ज नहीं।');
+    }catch(e){ note('बदलाव-सूची नहीं मिल पाई।'); }
+  }
+  var pg=document.getElementById('settings'); if(!pg) return;
+  box=document.createElement('div'); box.className='wrap';
+  box.innerHTML='<h3>🔑 हाल के पासवर्ड बदलाव</h3><p style="white-space:pre-line"></p>';
+  pg.appendChild(box); show();
+  setInterval(function(){ if(pg.classList.contains('on')) show(); },30000);
+})();
+</script>
+<script>
+/* धारा का हिंदी रूप: "धारा 308(2) - बी.एन.एस. 2023" */
+(function(){
+  var SEC='\\d+(?:-?[A-Z](?![a-z]))?(?:\\([0-9A-Za-z]+\\))*(?:\\/\\d+(?:\\([0-9A-Za-z]+\\))*)*';
+  var ACT='(?:बी\\.एन\\.एस\\.(?:एस\\.)?(?: 2023)?|भा\\.द\\.सं\\.(?: 1860)?|[^,;|\\/\\n>—]*?(?:अधिनियम|अध्यादेश)(?: \\d{4})?(?: \\([^)\\n]*\\))?)';
+  var RE=new RegExp('('+ACT+')\\s*(?:—|:-|>|-)\\s*(?:धारा\\s*)?('+SEC+'(?:\\s*,\\s*'+SEC+')*)','g');
+  function fmt(t){
+    if(!/BHARATIYA|IPC|ACT|SCST|POCSO|ORDINANCE|बी\.एन|भा\.द|अधिनियम|अध्यादेश/i.test(t)) return t;
+    if(typeof SC_ACT_HI!=='undefined') SC_ACT_HI.forEach(function(p){ t=t.replace(p[0],p[1]); });
+    return t.replace(RE,function(m,act,sec){ var lead=act.match(/^\s*/)[0]; return lead+'धारा '+sec.replace(/\s*,\s*/g,', ')+' - '+act.trim(); });
+  }
+  if(typeof window==='undefined'){ module.exports=fmt; return; }
+  var old=window.scHindiSection;
+  if(old) window.scHindiSection=function(x){ return old(x).map(fmt); };
+  function walk(root){
+    var w=document.createTreeWalker(root,NodeFilter.SHOW_TEXT), n=root.nodeType===3?root:w.nextNode();
+    while(n){
+      var p=n.parentNode;
+      if(p&&!/^(SCRIPT|STYLE|TEXTAREA|OPTION)$/.test(p.nodeName)&&!p.isContentEditable){ var v=fmt(n.nodeValue); if(v!==n.nodeValue) n.nodeValue=v; }
+      n=root.nodeType===3?null:w.nextNode();
+    }
+  }
+  walk(document.body);
+  new MutationObserver(function(list){ list.forEach(function(m){ if(m.type==='characterData') walk(m.target); else m.addedNodes.forEach(walk); }); }).observe(document.body,{childList:true,subtree:true,characterData:true});
 })();
 </script>
 </body>
