@@ -24920,7 +24920,7 @@ szSave=function(){
   var oldBuild=window.scBuildRows;
   window.scBuildRows=function(){
     var ranks={};
-    (typeof RM3!=='undefined'&&RM3||[]).forEach(function(r){ var n=key(r[8]||''), k=String(r[9]||'').trim(); if(n&&k) ranks[n]=k; });
+    (typeof RM3!=='undefined'&&RM3||[]).forEach(function(r){ var n=key(r[8]||''), k=String(r[9]||'').trim(); var m=k.match(/^[A-Z]{1,3}\s*\((.+)\)$/); if(m) k=m[1]; if(n&&k) ranks[n]=k; });
     return oldBuild().map(function(r){ var k=ranks[key(r.io)]; if(r.io&&k&&r.io.indexOf('('+k+')')<0) r.io+=' ('+k+')'; return r; });
   };
 
@@ -24933,10 +24933,10 @@ szSave=function(){
   }
   function table(rows){
     var h=['क्र.','पुलिस थाना','FIR नं./वर्ष','दर्ज दिनांक','धारा','अपराध श्रेणी','अनुसंधान अधिकारी (रैंक)','स्थिति'];
-    return '<table class="fx"><thead><tr>'+h.map(function(x){ return '<th>'+x+'</th>'; }).join('')+'</tr></thead><tbody>'+rows.map(function(r,i){
+    return '<table class="fx"><colgroup>'+[4,9,8,8,32,10,18,11].map(function(w){ return '<col style="width:'+w+'%">'; }).join('')+'</colgroup><thead><tr>'+h.map(function(x){ return '<th>'+x+'</th>'; }).join('')+'</tr></thead><tbody>'+rows.map(function(r,i){
       return '<tr><td>'+[i+1,E(r.psHi),E(r.fir),E(scFmtDate(r.reg)),r.secLines.map(E).join('<br>')||'—',E(r.catHi),E(r.io||'—'),E(r.statusHi)].join('</td><td>')+'</td></tr>'; }).join('')+'</tbody></table>';
   }
-  var CSS='.fx{width:100%;border-collapse:collapse;font-size:11px}.fx th{background:#1F2D4D;color:#fff}.fx th,.fx td{border:1px solid #9aa4b8;padding:4px 6px;text-align:left;vertical-align:top}.fx tbody tr:nth-child(even){background:#eef1f8;color:#111}';
+  var CSS='.fx{width:100%;min-width:900px;table-layout:fixed;border-collapse:collapse;font-size:11px;line-height:1.35}.fx th,.fx td{white-space:normal;overflow-wrap:anywhere;word-break:normal}@media print{.fx{min-width:0}}.fx th{background:#1F2D4D;color:#fff}.fx th,.fx td{border:1px solid #9aa4b8;padding:4px 6px;text-align:left;vertical-align:top}.fx tbody tr:nth-child(even){background:#eef1f8;color:#111}';
   function pdf(title,body){
     var w=window.open('','_blank'); if(!w){ alert('पॉप-अप की अनुमति दें, फिर दोबारा दबाएँ।'); return; }
     w.document.write('<!DOCTYPE html><meta charset="utf-8"><title>'+E(title)+'</title><style>@page{size:A4 landscape;margin:10mm}*{-webkit-print-color-adjust:exact;print-color-adjust:exact}body{font-family:"Noto Sans Devanagari",Mangal,sans-serif;color:#111;background:#fff}header{text-align:center;border:3px double #8B1A1A;padding:8px;margin-bottom:10px}h1{font-size:18px;color:#8B1A1A;margin:0}h2{font-size:14px;color:#1F2D4D}thead{display:table-header-group}tr{break-inside:avoid}'+CSS+'</style><header><h1>कार्यालय पुलिस अधीक्षक, डीडवाना-कुचामन</h1><div>'+E(title)+' · दिनांक '+new Date().toLocaleDateString('en-GB')+'</div></header>'+body);
@@ -24989,13 +24989,13 @@ window.DK_ACC_URL='https://script.google.com/macros/s/AKfycbyC0MhQ8-K17Oe0NYII8f
 <script>
 /* धारा का हिंदी रूप: "धारा 308(2) - बी.एन.एस. 2023" */
 (function(){
-  var SEC='\\d+(?:-?[A-Z](?![a-z]))?(?:\\([0-9A-Za-z]+\\))*(?:\\/\\d+(?:\\([0-9A-Za-z]+\\))*)*';
+  var SEC='\\d+(?:-?[A-Za-z]{1,2}(?![A-Za-z]))?(?:\\([0-9A-Za-z\\u0900-\\u097F]+\\))*(?:\\/\\d+(?:\\([0-9A-Za-z]+\\))*)*';
   var ACT='(?:बी\\.एन\\.एस\\.(?:एस\\.)?(?: 2023)?|भा\\.द\\.सं\\.(?: 1860)?|[^,;|\\/\\n>—]*?(?:अधिनियम|अध्यादेश)(?: \\d{4})?(?: \\([^)\\n]*\\))?)';
   var RE=new RegExp('('+ACT+')\\s*(?:—|:-|>|-)\\s*(?:धारा\\s*)?('+SEC+'(?:\\s*,\\s*'+SEC+')*)','g');
   function fmt(t){
     if(!/BHARATIYA|IPC|ACT|SCST|POCSO|ORDINANCE|बी\.एन|भा\.द|अधिनियम|अध्यादेश/i.test(t)) return t;
     if(typeof SC_ACT_HI!=='undefined') SC_ACT_HI.forEach(function(p){ t=t.replace(p[0],p[1]); });
-    return t.replace(RE,function(m,act,sec){ var lead=act.match(/^\s*/)[0]; return lead+'धारा '+sec.replace(/\s*,\s*/g,', ')+' - '+act.trim(); });
+    return t.replace(RE,function(m,act,sec){ var lead=act.match(/^\s*/)[0]; var a=act.trim(); if(/पोक्सो|POCSO/i.test(a)) a='पोक्सो एक्ट'; else if(/अनुसूचित जाति|SC\/?ST/i.test(a)) a='एससी/एसटी एक्ट'; return lead+'धारा '+sec.replace(/\s*,\s*/g,', ')+' - '+a; });
   }
   if(typeof window==='undefined'){ module.exports=fmt; return; }
   var old=window.scHindiSection;
