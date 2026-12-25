@@ -24932,9 +24932,9 @@ szSave=function(){
       .sort(function(a,b){ return a.psHi.localeCompare(b.psHi,'hi')||String(a.reg).localeCompare(String(b.reg)); });
   }
   function table(rows){
-    var h=['क्र.','पुलिस थाना','FIR नं./वर्ष','दर्ज दिनांक','धारा','अपराध श्रेणी','अनुसंधान अधिकारी (रैंक)','स्थिति'];
-    return '<table class="fx"><colgroup>'+[4,9,8,8,32,10,18,11].map(function(w){ return '<col style="width:'+w+'%">'; }).join('')+'</colgroup><thead><tr>'+h.map(function(x){ return '<th>'+x+'</th>'; }).join('')+'</tr></thead><tbody>'+rows.map(function(r,i){
-      return '<tr><td>'+[i+1,E(r.psHi),E(r.fir),E(scFmtDate(r.reg)),r.secLines.map(E).join('<br>')||'—',E(r.catHi),E(r.io||'—'),E(r.statusHi)].join('</td><td>')+'</td></tr>'; }).join('')+'</tbody></table>';
+    var h=['क्र.','पुलिस थाना','FIR नं./वर्ष','दर्ज दिनांक','धारा','अपराध श्रेणी','अनुसंधान अधिकारी (रैंक)','स्थिति','मॉर्निंग रिपोर्ट'];
+    return '<table class="fx"><colgroup>'+[4,9,8,8,27,9,16,10,9].map(function(w){ return '<col style="width:'+w+'%">'; }).join('')+'</colgroup><thead><tr>'+h.map(function(x){ return '<th>'+x+'</th>'; }).join('')+'</tr></thead><tbody>'+rows.map(function(r,i){
+      return '<tr><td>'+[i+1,E(r.psHi),E(r.fir),E(scFmtDate(r.reg)),r.secLines.map(E).join('<br>')||'—',E(r.catHi),E(r.io||'—'),E(r.statusHi),window.mrTagOne?mrTagOne(r.psHi,r.fir,r.reg):'—'].join('</td><td>')+'</td></tr>'; }).join('')+'</tbody></table>';
   }
   var CSS='.fx{width:100%;min-width:900px;table-layout:fixed;border-collapse:collapse;font-size:11px;line-height:1.35}.fx th,.fx td{white-space:normal;overflow-wrap:anywhere;word-break:normal}@media print{.fx{min-width:0}}.fx th{background:#1F2D4D;color:#fff}.fx th,.fx td{border:1px solid #9aa4b8;padding:4px 6px;text-align:left;vertical-align:top}.fx tbody tr:nth-child(even){background:#eef1f8;color:#111}';
   function pdf(title,body){
@@ -25093,12 +25093,14 @@ async function parseDocx(Zip,Parser,data){
     return out+uni(run);
   }
   function text(n){ return els(n,'p').map(para).join(' ').replace(/\s+/g,' ').trim(); }
-  var res={date:'',fir:[],loc:[],marg:[],arr:[]};
-  var m=els(x,'p').map(para).join(' ').match(/(\d{1,2})\s*[-.\/]\s*(\d{1,2})\s*[-.\/]\s*(20\d\d)/);
+  var res={date:'',fir:[],loc:[],marg:[],arr:[],dharna:[],mpr:[]};
+  var DR=/(\d{1,2})\s*[-.\/]\s*(\d{1,2})\s*[-.\/]\s*(20\d\d)/, all=els(x,'p').map(para);
+  var head=all.slice(0,12).find(function(t){ return /प्रात|प्रतिवेदन/.test(t)&&DR.test(t); });
+  var m=(head||all.join(' ')).match(DR);
   if(m) res.date=m[3]+'-'+('0'+m[2]).slice(-2)+'-'+('0'+m[1]).slice(-2);
   els(x,'tbl').forEach(function(tb){
     var rows=kids(tb,'tr').map(function(tr){ return kids(tr,'tc').map(text); });
-    var n=rows[0]&&rows[0].length, k=n===18?'fir':n===11?'loc':n===12?'marg':n===14?'arr':'';
+    var n=rows[0]&&rows[0].length, k=n===18?'fir':n===11?'loc':n===12?'marg':n===14?'arr':n===6&&/धरना/.test(rows[0].join(' '))?'dharna':n===8&&/थाना/.test(rows[0][1])?'mpr':'';
     if(k) rows.slice(1).forEach(function(r){ if(r[1]&&r.filter(function(c){ return c&&!/^[-–\s.]+$/.test(c); }).length>=3) res[k].push(r); });
   });
   return res;
@@ -25114,8 +25116,11 @@ function fixPs(name,list){
   list.forEach(function(k){ var d=dist(t,norm(k[1])); if(d<bd){ bd=d; best=k; tie=false; } else if(d===bd) tie=true; });
   return bd<=Math.min(2,Math.floor(t.length/3))&&!tie?best:null;
 }
-function caseNo(a){ return num(a[5])||num(a[6]); }
+/* धारा 170 BNSS वाली हर गिरफ्तारी निवारक कार्यवाही */
+function is170(a){ var t=String(a[6]||''); return /(^|\D)170(\D|$)/.test(t)&&/बी\.?\s*एन\.?\s*एस\.?\s*एस|BNSS/i.test(t); }
+function caseNo(a){ return is170(a)?'':num(a[5])||num(a[6]); }
 function preventive(a){
+  if(is170(a)) return true;
   var t=a[6]||''; if(caseNo(a)) return false;
   if(/निवारक|निरोधात्मक|इस्तगासा/.test(t)) return true;
   var n=t.match(/\d+/g)||[];
@@ -25409,7 +25414,7 @@ async function flush(){
   for(var k of Object.keys(store)){
     var d=store[k]; if(!d.pending) continue;
     delete d.pending;
-    try{ await server({mrSave:d}); }catch(e){ d.pending=1; keep(); break; }
+    try{ await server({mrSave:d}); d.synced=1; }catch(e){ d.pending=1; keep(); break; }
     keep();
   }
   busy=false;
@@ -25422,7 +25427,24 @@ window.mrRemove=async function(x){
   if(x==='all') store={}; else delete store[x];
   keep(); show();
 };
-function openBox(){ box.style.display='block'; show(); flush(); }
+/* सर्वर से अपने-आप ताज़ा (कुंजी सेव हो तो, बिना पूछे) */
+async function pull(){
+  if(!localStorage.getItem('dkPubKey')) return;
+  try{
+    await flush();
+    var data=(await server({mrGet:true})).data, before=JSON.stringify(store);
+    Object.keys(store).forEach(function(k){ if(store[k].synced&&!store[k].pending&&!data[k]) delete store[k]; });
+    Object.keys(data).forEach(function(k){ if(!(store[k]&&store[k].pending)){ store[k]=data[k]; store[k].synced=1; } });
+    keep();
+    if(JSON.stringify(store)!==before&&!curView&&$('morning').classList.contains('on')&&!$('fr')) show($('mrD').value);
+  }catch(e){}
+}
+setInterval(function(){ if($('morning')&&$('morning').classList.contains('on')&&!document.hidden) pull(); },120000);
+function openBox(){
+  document.querySelectorAll('.pg.on').forEach(function(p){ p.classList.remove('on'); });
+  document.querySelectorAll('button[data-pg].on').forEach(function(b){ b.classList.remove('on'); });
+  $('morning').classList.add('on'); var nb=document.querySelector('button[data-pg="morning"]'); if(nb) nb.classList.add('on'); window.scrollTo(0,0); curView=''; show(); pull();
+}
 /* सेटिंग पेज वाला ही पासवर्ड बॉक्स */
 var oldGo=window.go;
 window.go=function(pg){ if(pg==='__mr'){ openBox(); return; } return oldGo.apply(this,arguments); };
@@ -25433,6 +25455,241 @@ btn.onclick=function(){
 $('mrX').onclick=function(){ box.style.display='none'; };
 $('mrD').onchange=function(){ show(this.value); };
 $('mrFil').onclick=filterView;
+/* ===== साइट का पेज, सूचियाँ, विश्लेषण, FIR कड़ी ===== */
+function persons(text){
+  var t=String(text||'').trim(), rel=/(पुत्र|पुत्री|पत्नी|पुत्रवधु)/g;
+  var parts=(t.match(rel)||[]).length>1?t.split(/(?:^|\s)0?[1-9]\s*[.)\-]?\s+(?=\D{2,45}?\s(?:पुत्र|पुत्री|पत्नी))/).filter(function(x){ return /पुत्र|पुत्री|पत्नी/.test(x); }):[];
+  if(parts.length<2) parts=[t];
+  return parts.map(function(p){
+    p=p.replace(/^\s*0?\d{1,2}\s*[.)\-]?\s+/,'').replace(/^(श्रीमती|श्री)\s+/,'').trim();
+    var m=p.match(/^(.*?)\s*(पुत्रवधु|पुत्री|पुत्र|पत्नी)\s+(.*?)(?=\s*(?:,|उम्र|उमर|आयु|जाति|निवासी|$))/);
+    var age=(p.match(/(?:उम्र|उमर|आयु)\s*[-:]?\s*(\d{1,3})/)||[])[1]||'';
+    var add=(p.match(/निवासी\s*[-:]?\s*(.*)$/)||[])[1]||'';
+    return {name:(m?m[1]:p.split(/,|उम्र|जाति|निवासी/)[0]).trim(), rel:m?m[2]+' '+m[3].trim():'', age:age, add:add.trim(), r:m?m[2]:''};
+  });
+}
+function isoIn(t){
+  var m=String(t||'').match(/(\d{1,2})\s*[.\-\/]\s*(\d{1,2})\s*[.\-\/]\s*(20\d\d|\d\d)(?!\d)/); if(!m||+m[2]>12||+m[1]>31) return '';
+  return (m[3].length===2?'20':'')+m[3]+'-'+('0'+m[2]).slice(-2)+'-'+('0'+m[1]).slice(-2);
+}
+function dmy(x){ return x?x.split('-').reverse().join('-'):''; }
+var PH=['गिरफ्तारी दिनांक','थाना','नाम','पिता/पति','उम्र','जेंडर','पता','कार्यवाही','FIR सं./वर्ष','धारा'];
+function allArrests(){
+  var seen={}, out=[];
+  Object.keys(store).sort().forEach(function(day){
+    store[day].arr.forEach(function(a){
+      var prev=preventive(a), no=prev?'':caseNo(a), when=isoIn(a[7]), th=psName(a[1]);
+      persons(a[2]).forEach(function(p){
+        var iso=when||prevDay(day), id=[th,p.name,p.rel,iso,no].join('|').replace(/\s/g,'');
+        if(seen[id]) return; seen[id]=1;
+        var g=/पत्नी|पुत्री|पुत्रवधु/.test(p.r)?'महिला':(p.r==='पुत्र'?'पुरुष':gender(a));
+        var sec=a[6]; if(no){ var c=cctns(a[1],no); if(c.sec) sec=c.sec; }
+        out.push({iso:iso,ps:th,g:g,prev:prev,row:[dmy(iso)+(when?'':' (अनुमानित)'),th,p.name,p.rel,p.age,g,p.add,prev?'निवारक':'प्रकरण',no,sec]});
+      });
+    });
+  });
+  return out.sort(function(a,b){ return b.iso.localeCompare(a.iso); });
+}
+function range(){ return {a:($('va')||{}).value||'', b:($('vb')||{}).value||''}; }
+function inR(x,r){ return (!r.a||x>=r.a)&&(!r.b||x<=r.b); }
+function sec3(title,h,rows){ return '<h3>'+title+' ('+rows.length+')</h3>'+html(h,rows); }
+function bars(title,o){
+  var k=Object.keys(o).sort(function(a,b){ return o[b]-o[a]; }), max=o[k[0]]||1;
+  return '<h3>'+title+'</h3><table><tbody>'+k.map(function(x){ return '<tr><td>'+E(x)+'</td><td><div style="background:linear-gradient(90deg,#8B1A1A,#d9822b);height:12px;border-radius:6px;width:'+Math.max(4,Math.round(240*o[x]/max))+'px"></div></td><td><b>'+o[x]+'</b></td></tr>'; }).join('')+'</tbody></table>';
+}
+function count(a,f){ var o={}; a.forEach(function(x){ var k=f(x)||'अन्य'; o[k]=(o[k]||0)+1; }); return o; }
+var VIEWS={
+  miss:function(r){
+    var have={}, out=[];
+    Object.keys(store).forEach(function(day){ var d=store[day]; d.fir.concat(d.loc||[]).forEach(function(x){ var h=ps(x[1]); if(h) have[h[0].toUpperCase()+'|'+repNo(x[2],day)]=1; }); });
+    var first=Object.keys(store).sort()[0]; if(!r.a&&first) r.a=prevDay(first);
+    var seen={}, names={}; Object.keys(ENG2HI_PS).forEach(function(k){ names[k.toUpperCase()]=ENG2HI_PS[k]; });
+    getFirDB().forEach(function(e){
+      var iso=String((e.fdc&&e.fdc[3])||(e.gen&&e.gen[3])||(e.sas&&e.sas[1])||'').slice(0,10), no=ccNo(e), k=e.ps+'|'+no;
+      if(!iso||!inR(iso,r)||have[k]||seen[k]) return; seen[k]=1;
+      var n=new Date(iso+'T00:00:00Z'); n.setUTCDate(n.getUTCDate()+1); var rd=n.toISOString().slice(0,10);
+      var c=cctns(names[e.ps]||e.ps,no);
+      out.push({iso:iso,row:[dmy(iso),names[e.ps]||e.ps,no,c.sec,c.st,c.io,store[rd]?'❌ '+dmy(rd)+' की रिपोर्ट में नहीं':'⚠️ '+dmy(rd)+' की रिपोर्ट अपलोड नहीं']});
+    });
+    out.sort(function(a,b){ return b.iso.localeCompare(a.iso); });
+    return sec3('CCTNS में दर्ज, मॉर्निंग रिपोर्ट में डाटा नहीं',['दर्ज दिनांक','थाना','FIR सं./वर्ष','धारा','नतीजा / स्थिति','अनुसंधान अधिकारी','कारण'],out.map(function(x){ return x.row; }));
+  },
+  marg:function(r){
+    var rows=[]; Object.keys(store).sort().reverse().forEach(function(day){ if(inR(day,r)) store[day].marg.forEach(function(m){ rows.push([dmy(day),psName(m[1])].concat(m.slice(2))); }); });
+    return sec3('दिनांक-वार मर्ग सूची',['रिपोर्ट दिनांक'].concat(H2.slice(1)),rows);
+  },
+  arr:function(r){ return sec3('दिनांक-वार गिरफ्तारी सूची',PH,allArrests().filter(function(x){ return inR(x.iso,r)&&ageOk(x.row[4]); }).map(function(x){ return x.row; })); },
+  ana:function(r){
+    var days=Object.keys(store).filter(function(d){ return inR(d,r); }), fir=[], marg=0;
+    days.forEach(function(day){ var d=store[day]; marg+=d.marg.length; d.fir.concat(d.loc||[]).forEach(function(x){ var no=repNo(x[2],day), c=cctns(x[1],no); fir.push({ps:psName(x[1]),kind:c.kind||crimeKind(secText(x[3]))||x[4],found:c.found,st:(c.st||'CCTNS में नहीं').split(' (')[0]}); }); });
+    var a=allArrests().filter(function(x){ return inR(x.iso,r); });
+    var cards=[['रिपोर्ट',days.length],['प्रकरण',fir.length],['CCTNS मिलान',(fir.length?Math.round(100*fir.filter(function(x){ return x.found; }).length/fir.length):0)+'%'],['मर्ग',marg],['प्रकरण गिरफ्तारी',a.filter(function(x){ return !x.prev; }).length],['निवारक गिरफ्तारी',a.filter(function(x){ return x.prev; }).length]];
+    return '<div style="display:flex;flex-wrap:wrap;gap:10px;margin:10px 0">'+cards.map(function(c){ return '<div style="flex:1;min-width:130px;border-radius:10px;padding:12px;background:linear-gradient(135deg,#1F2D4D,#8B1A1A);color:#fff;text-align:center"><div style="font-size:26px;font-weight:bold">'+c[1]+'</div>'+c[0]+'</div>'; }).join('')+'</div>'+
+      bars('थाना-वार प्रकरण',count(fir,function(x){ return x.ps; }))+bars('अपराध प्रकार',count(fir,function(x){ return x.kind; }))+bars('नतीजा / स्थिति',count(fir,function(x){ return x.st; }))+bars('थाना-वार गिरफ्तारी',count(a,function(x){ return x.ps; }))+bars('गिरफ्तार: जेंडर',count(a,function(x){ return x.g; }));
+  }
+};
+/* उम्र फ़िल्टर: गिरफ्तारी व गुमशुदगी सूची */
+function ageOk(v){ var a=+(($('ua')||{}).value||0), b=+(($('ub')||{}).value||0); if(!a&&!b) return true; var n=+v; return !!n&&(!a||n>=a)&&(!b||n<=b); }
+var curView='';
+function view(v){ curView=v; var r=range(); $('mrOut').innerHTML=VIEWS[v](r); }
+function firCard(th,no){
+  var c=cctns(th,no), rows=[['थाना / FIR',psName(th)+' · '+no],['दर्ज दिनांक',c.reg],['धारा',c.sec],['अपराध श्रेणी',c.type],['उपश्रेणी',c.sub],['अनुसंधान अधिकारी',c.io],['नतीजा / स्थिति',c.st],['निस्तारण दिनांक',c.dd]];
+  Object.keys(store).sort().forEach(function(day){ var d=store[day]; d.fir.concat(d.loc||[]).forEach(function(x){ if(same(x[1],th)&&repNo(x[2],day)===no) rows.push(['रिपोर्ट '+dmy(day),'परिवादी: '+x[5]+'\nघटना: '+x[6]+'\nआरोपी: '+x[7]+'\n'+x[8]]); }); });
+  allArrests().forEach(function(a){ if(a.row[8]===no&&same(a.row[1],th)) rows.push(['गिरफ्तार '+a.row[0],a.row[2]+' '+a.row[3]+', '+a.g]); });
+  var d=document.createElement('div');
+  d.style.cssText='position:fixed;inset:0;z-index:9000;background:rgba(0,0,0,.55);overflow:auto;padding:20px';
+  d.innerHTML='<div class="mro" style="background:#fff;color:#111;max-width:720px;margin:auto;padding:12px;border-radius:10px"><button>✖ बंद करें</button>'+html(['विवरण','जानकारी'],rows)+'</div>';
+  d.querySelector('button').onclick=function(){ d.remove(); };
+  $('mrBox').appendChild(d);
+}
+(function(){
+  var ref=document.getElementById('sensCases')||document.querySelector('.pg');
+  var pg=document.createElement('div'); pg.className='pg'; pg.id='morning'; ref.parentNode.insertBefore(pg,ref.nextSibling); pg.appendChild(box);
+  box.style.cssText='display:block;padding:8px;background:#fff;color:#111;border-radius:8px';
+  $('mrX').style.display='none';
+  var nav=document.createElement('div'); nav.style.cssText='display:flex;flex-wrap:wrap;gap:8px;margin:10px 0;align-items:center';
+  nav.innerHTML='<button data-v="day">📅 दैनिक रिपोर्ट</button><button data-v="ana">📈 विश्लेषण</button><button data-v="miss">❗ रिपोर्ट से बाहर FIR</button><button data-v="marg">⚰️ मर्ग सूची</button><button data-v="arr">👮 गिरफ्तारी सूची</button><label>से <input type="date" id="va"></label><label>तक <input type="date" id="vb"></label>';
+  var ag=document.createElement('span'); ag.innerHTML='<label>उम्र से <input type="number" id="ua" min="0" max="110" style="width:70px"></label> <label>उम्र तक <input type="number" id="ub" min="0" max="110" style="width:70px"></label>'; nav.appendChild(ag);
+  box.insertBefore(nav,$('mrOut'));
+  nav.onclick=function(e){ var v=e.target.getAttribute('data-v'); if(!v) return; if(v==='day'){ curView=''; show($('mrD').value); } else view(v); };
+  $('va').onchange=$('vb').onchange=$('ua').onchange=$('ub').onchange=function(){ if(curView) view(curView); };
+  $('mrOut').addEventListener('click',function(e){
+    var td=e.target.closest('td'); if(!td||!/^\d+\/20\d\d$/.test(td.textContent.trim())) return;
+    var th=Array.from(td.parentNode.cells).map(function(c){ return c.textContent.trim(); }).find(function(t){ return t.length<25&&ps(t); });
+    if(th) firCard(th,td.textContent.trim());
+  });
+  var st=document.createElement('style'); st.textContent='#mrOut td:hover{cursor:default}#morning button{padding:6px 12px;border-radius:18px;border:1px solid #1F2D4D;background:#eef1f8;color:#1F2D4D;cursor:pointer}'; document.head.appendChild(st);
+})();
+/* ===== अन्य डाउनलोड से कड़ी, बिना मिलान सुधार, तारीख़ सुधार ===== */
+function repIndex(){
+  var ix={};
+  Object.keys(store).sort().forEach(function(day){ var d=store[day]; d.fir.concat(d.loc||[]).forEach(function(x){ var h=ps(x[1]); if(h) ix[h[0].toUpperCase()+'|'+repNo(x[2],day)]=day; }); });
+  return ix;
+}
+function mrTag(ix,thana,fir,date){
+  var t=String(thana||'').trim(), e=t.toUpperCase(), h=ps(t); if(h) e=h[0].toUpperCase();
+  var no=num(fir), m=String(fir||'').match(/\d+/), y=String(date||'').match(/20\d\d/);
+  if(!no&&m&&y) no=(+m[0])+'/'+y[0];
+  return ix[e+'|'+no]?'✅ '+dmy(ix[e+'|'+no]):'—';
+}
+function addCol(aoa){
+  var H=-1,p,f,dt;
+  for(var i=0;i<Math.min(8,aoa.length);i++){
+    var r=(aoa[i]||[]).map(function(c){ return String(c&&c.v!==undefined?c.v:c==null?'':c); });
+    p=r.findIndex(function(c){ return /थाना|police ?station|^ps$/i.test(c)&&!/अधिकारी|प्रभारी/.test(c); });
+    f=r.findIndex(function(c){ return /FIR|प्राथमिकी|प्र\.सू\.रि/i.test(c)&&!/दिनांक|date|कोड|code|days/i.test(c); });
+    if(p>=0&&f>=0){ H=i; dt=r.findIndex(function(c){ return /दिनांक|date/i.test(c); }); break; }
+  }
+  if(H<0) return aoa;
+  var ix=repIndex(); if(!Object.keys(ix).length) return aoa;
+  function v(c){ return c&&c.v!==undefined?c.v:c; }
+  return aoa.map(function(r,i){ if(i<H) return r; return (r||[]).concat([i===H?'मॉर्निंग रिपोर्ट':mrTag(ix,v(r[p]),v(r[f]),dt>=0?v(r[dt]):'')]); });
+}
+window.mrAddCol=addCol;
+window.mrTagOne=function(t,f,d){ return mrTag(repIndex(),t,f,d); };
+function hookXlsx(){
+  if(!window.XLSX||!XLSX.utils||XLSX.utils._mr) return;
+  var old=XLSX.utils.aoa_to_sheet; XLSX.utils._mr=1;
+  XLSX.utils.aoa_to_sheet=function(a,o){ if(!curExportIsMr()) a=addCol(a); return old.call(this,a,o); };
+}
+function curExportIsMr(){ return $('morning')&&$('morning').classList.contains('on'); }
+document.addEventListener('click',hookXlsx,true); setInterval(hookXlsx,2000);
+/* CSV */
+function parseCsv(t){ var rows=[],row=[],c='',q=false; for(var i=0;i<t.length;i++){ var h=t[i];
+  if(q){ if(h==='"'){ if(t[i+1]==='"'){ c+='"'; i++; } else q=false; } else c+=h; }
+  else if(h==='"') q=true; else if(h===','){ row.push(c); c=''; } else if(h==='\n'){ row.push(c.replace(/\r$/,'')); rows.push(row); row=[]; c=''; } else c+=h; }
+  if(c||row.length){ row.push(c); rows.push(row); } return rows; }
+var RealBlob=window.Blob;
+window.Blob=function(parts,opt){
+  try{ if(opt&&/csv/i.test(opt.type||'')&&!curExportIsMr()&&parts.every(function(x){ return typeof x==='string'; })){
+    var t=parts.join(''), bom=t.charAt(0)==='\ufeff', rows=parseCsv(bom?t.slice(1):t), out=addCol(rows);
+    if(out!==rows) parts=[(bom?'\ufeff':'')+out.map(function(r){ return r.map(function(v){ return '"'+String(v==null?'':v).replace(/"/g,'""')+'"'; }).join(','); }).join('\r\n')];
+  } }catch(e){}
+  return new RealBlob(parts,opt);
+};
+window.Blob.prototype=RealBlob.prototype;
+/* रिपोर्ट में दर्ज, CCTNS में नहीं: सुधार */
+function unlinked(r){
+  var names=Object.values(ENG2HI_PS), list=[];
+  Object.keys(store).sort().reverse().forEach(function(day){ if(!inR(day,r)) return; ['fir','loc'].forEach(function(k){ (store[day][k]||[]).forEach(function(x,i){
+    var no=repNo(x[2],day); if(!cctns(x[1],no).found) list.push({day:day,k:k,i:i,x:x,no:no});
+  }); }); });
+  $('mrOut').innerHTML='<h3>रिपोर्ट में दर्ज, CCTNS में नहीं मिली ('+list.length+')</h3><div style="overflow:auto"><table><thead><tr><th>रिपोर्ट दिनांक</th><th>रिपोर्ट में लिखा</th><th>कारण</th><th>सही थाना</th><th>सही FIR सं./वर्ष</th><th>कार्य</th></tr></thead><tbody>'+list.map(function(u,n){
+    var cur=ps(u.x[1]);
+    return '<tr><td>'+dmy(u.day)+'</td><td>'+E(u.x[1])+' · '+E(u.x[2])+'</td><td>'+E(why(u.x[1],u.no))+'</td><td><select><option value="">चुनें</option>'+names.map(function(v){ return '<option'+(cur&&cur[1]===v?' selected':'')+'>'+E(v)+'</option>'; }).join('')+'</select></td><td><input size="10" value="'+E(u.no)+'"></td><td><button data-n="'+n+'">💾 जोड़ें</button></td></tr>';
+  }).join('')+'</tbody></table></div>';
+  $('mrOut').querySelectorAll('button[data-n]').forEach(function(b){ b.onclick=function(){
+    var u=list[+b.getAttribute('data-n')], tr=b.closest('tr'), th=tr.querySelector('select').value, no=num(tr.querySelector('input').value);
+    if(!th||!no){ alert('थाना चुनें और FIR संख्या/वर्ष (जैसे 387/2026) लिखें।'); return; }
+    if(!cctns(th,no).found&&!confirm('CCTNS डेटा में '+th+' '+no+' नहीं है। फिर भी सेव करें?')) return;
+    var row=store[u.day][u.k][u.i], old=String(row[2]).split(' | मूल: ').pop();
+    row[1]=th; row[2]=no+' | मूल: '+old; store[u.day].pending=1; keep(); flush(); unlinked(r);
+  }; });
+}
+/* रिपोर्ट की तारीख़ */
+function suggestDate(d){
+  var n={}, best='';
+  function add(t){ var i=isoIn(t); if(i) n[i]=(n[i]||0)+1; }
+  d.fir.concat(d.loc||[]).forEach(function(x){ add(x[2]); });
+  d.arr.forEach(function(x){ add(x[7]); }); d.marg.forEach(function(x){ add(x[2]); }); (d.mpr||[]).forEach(function(x){ add(x[2]); });
+  Object.keys(n).sort().forEach(function(k){ if(!best||n[k]>=n[best]) best=k; });
+  if(!best) return {date:'',n:0};
+  var t=new Date(best+'T00:00:00Z'); t.setUTCDate(t.getUTCDate()+1); return {date:t.toISOString().slice(0,10),n:n[best]};
+}
+function confirmDate(d,name){
+  var s=suggestDate(d);
+  if(s.date&&s.date!==d.date){
+    var msg=name+'\n\nलिखी तारीख़ '+dmy(d.date)+', घटनाओं के अनुसार '+dmy(s.date);
+    if(s.n>=4){ alert(msg+'\n\nरिपोर्ट '+dmy(s.date)+' पर सेव होगी। ज़रूरत हो तो "तारीख़ सुधारें" से बदलें।'); d.date=s.date; }
+    else if(confirm(msg+'\n\nOK = '+dmy(s.date)+'\nCancel = लिखी हुई')) d.date=s.date;
+  }
+  var o=store[d.date];
+  return !o||JSON.stringify([o.fir,o.arr])===JSON.stringify([d.fir,d.arr])||confirm(dmy(d.date)+' की रिपोर्ट पहले से है। इसे बदल दें?');
+}
+async function changeDate(){
+  var from=$('mrD').value; if(!store[from]) return;
+  var to=isoIn(prompt(dmy(from)+' की सही तारीख़ लिखें (DD-MM-YYYY)')||''); if(!to||to===from) return;
+  if(store[to]&&!confirm(dmy(to)+' की रिपोर्ट पहले से है। उसे बदल दें?')) return;
+  var d=Object.assign({},store[from],{date:to}); delete d.pending;
+  try{ await server({mrSave:d}); var j=await server({mrDelete:from}); if(!j.deleted) throw 0; }catch(e){ alert('सर्वर पर तारीख़ नहीं बदली। इंटरनेट/कुंजी जाँचकर दोबारा करें।'); return; }
+  store[to]=d; delete store[from]; keep(); show(to);
+}
+(function(){
+  var nav=$('va').closest('div');
+  [['🔗 CCTNS में न मिली (सुधारें)',function(){ curView=''; unlinked(range()); }],['📅 तारीख़ सुधारें',changeDate]].forEach(function(x){ var b=document.createElement('button'); b.textContent=x[0]; b.onclick=x[1]; nav.appendChild(b); });
+})();
+/* ===== धरना/प्रदर्शन व गुमशुदगी ===== */
+function bi(t){ var n=norm(t), o={}; for(var i=0;i<n.length-1;i++) o[n.substr(i,2)]=1; return o; }
+function alike(a,b){ var x=bi(a), y=bi(b), c=0, k=Object.keys(x); k.forEach(function(g){ if(y[g]) c++; }); var m=k.length+Object.keys(y).length; return m?2*c/m:0; }
+function dhPs(t){ var w=String(t||'').replace(/वृत्?त?\s.*$/,'').replace(/पुलिस|थाना/g,' ').trim(), h=ps(w); return h?h[1]:w; }
+function daysBetween(a,b){ return Math.round((new Date(b)-new Date(a))/864e5); }
+function dharnaList(){
+  var out=[];
+  Object.keys(store).sort().forEach(function(day){ (store[day].dharna||[]).forEach(function(r){
+    var th=dhPs(r[1]), org=norm(r[4]), start=isoIn(r[3]); if(!start||start>day||daysBetween(start,day)>180) start=day;
+    var g=out.find(function(x){ if(x.ps!==th||daysBetween(x.to,day)>7) return false; var s=alike(x.desc,r[3]); return s>0.7||(org&&org===x.org&&s>0.35); });
+    if(!g){ g={ps:th,org:org,from:start,seen:{}}; out.push(g); }
+    g.to=day; g.seen[day]=1; g.desc=r[3]; g.type=r[2]; g.who=r[4]; g.note=r[5]; if(start<g.from) g.from=start;
+  }); });
+  return out.sort(function(a,b){ return b.to.localeCompare(a.to); });
+}
+VIEWS.dharna=function(r){
+  var rows=dharnaList().filter(function(g){ return (!r.a||g.to>=r.a)&&(!r.b||g.from<=r.b); }).map(function(g){ return [dmy(g.from),dmy(g.to),daysBetween(g.from,g.to)+1,Object.keys(g.seen).length,g.ps,g.type,g.desc,g.who,g.note]; });
+  return sec3('धरना / प्रदर्शन / आयोजन',['दिनांक से','दिनांक तक','कुल दिन','कितनी रिपोर्ट में','थाना','श्रेणी','कार्यक्रम विवरण','आयोजक','विशेष विवरण'],rows);
+};
+VIEWS.mpr=function(r){
+  var seen={}, rows=[];
+  Object.keys(store).sort().forEach(function(day){ if(!inR(day,r)) return; (store[day].mpr||[]).forEach(function(x){
+    var k=dhPs(x[1])+'|'+String(x[2]).replace(/\s/g,''); if(seen[k]) return; seen[k]=1;
+    var age=((String(x[6]).match(/(?:उम्र|उमर|आयु)\s*[-:]?\s*(\d{1,3})/))||[])[1]||''; if(!ageOk(age)) return; rows.push([dmy(day),psName(x[1])].concat(x.slice(2,7),[age],x.slice(7)));
+  }); });
+  rows.reverse();
+  return sec3('दिनांक-वार गुमशुदगी',['रिपोर्ट दिनांक','थाना','MPR सं., दिनांक व समय','घटना स्थल, दिनांक व समय','परिवादी','संक्षिप्त विवरण','गुमशुदा','उम्र','अनुसंधान अधिकारी'],rows);
+};
+(function(){
+  var nav=$('va').closest('div');
+  [['dharna','📢 धरना / प्रदर्शन'],['mpr','🔍 गुमशुदगी']].forEach(function(x){ var b=document.createElement('button'); b.textContent=x[1]; b.setAttribute('data-v',x[0]); nav.appendChild(b); });
+})();
 async function readOne(f){
   var buf=new Uint8Array(await f.arrayBuffer()), C='https://cdnjs.cloudflare.com/ajax/libs/';
   if(/\.docx$/i.test(f.name)){
@@ -25449,12 +25706,13 @@ $('mrF').onchange=async function(){
     try{
       var d=await readOne(f);
       if(!d.date||!(d.fir.length+d.marg.length+d.arr.length)) throw 0;
+      if(!confirmDate(d,f.name)) continue;
       store[d.date]=d; keep(); last=d.date;
       done.push(d.date+': प्रकरण '+d.fir.length+', मर्ग '+d.marg.length+', गिरफ्तारी '+d.arr.length);
-      try{ await server({mrSave:d}); }catch(e){ d.pending=1; keep(); local.push(d.date); }
+      try{ await server({mrSave:d}); d.synced=1; keep(); }catch(e){ d.pending=1; keep(); local.push(d.date); }
     }catch(e){ bad.push(f.name); }
   }
-  if(last) show(last);
+  if(last){ curView=''; show(Object.keys(store).sort().pop()); }
   alert(done.join('\n')+(local.length?'\n\nसिर्फ़ इस डिवाइस पर सेव: '+local.join(', '):'')+(bad.length?'\n\nनहीं पढ़ी जा सकीं: '+bad.join(', '):''));
   this.value='';
 };
@@ -25485,7 +25743,7 @@ $('mrSync').onclick=async function(){ try{ Object.assign(store,(await server({mr
   var flo=Array.from(document.querySelectorAll('body>button')).find(function(b){ return b.textContent.indexOf('मॉर्निंग रिपोर्ट')>=0; });
   var ref=document.querySelector('button[data-pg="sensCases"]');
   if(!flo||!ref) return;
-  var t=document.createElement('button'); t.textContent='🌅 मॉर्निंग रिपोर्ट'; t.onclick=function(){ flo.click(); };
+  var t=document.createElement('button'); t.textContent='🌅 मॉर्निंग रिपोर्ट'; t.setAttribute('data-pg','morning'); t.onclick=function(){ flo.click(); };
   ref.parentNode.insertBefore(t,ref.nextSibling); flo.style.display='none';
 })();
 </script>
@@ -25532,6 +25790,16 @@ $('mrSync').onclick=async function(){ try{ Object.assign(store,(await server({mr
     if(x==='xls') try{ await xlsx(); }catch(err){ alert('Excel नहीं बन पाई, इंटरनेट जाँचें।'); }
     if(window.mrExpand) window.mrExpand(false);
   };
+})();
+</script>
+<script>
+/* रूप-सज्जा व सहूलियत */
+(function(){
+  var st=document.createElement('style');
+  st.textContent='html{scroll-behavior:smooth}button{transition:transform .12s,box-shadow .12s,filter .12s}button:hover{transform:translateY(-1px);box-shadow:0 4px 12px rgba(20,30,60,.22);filter:brightness(1.05)}button:active{transform:translateY(0)}input:focus,select:focus,button:focus-visible{outline:2px solid #d9a21b;outline-offset:1px}.pg.on{animation:dkIn .25s ease}@keyframes dkIn{from{opacity:0}to{opacity:1}}.pg table tbody tr:hover td{background-color:rgba(217,162,27,.16)}#morning #mrBox{box-shadow:0 8px 28px rgba(20,30,60,.14);border-top:4px solid #d9a21b}#mrBox select,#mrBox input{padding:6px;border:1px solid #9aa4b8;border-radius:8px}#dkTop{position:fixed;right:12px;bottom:28px;z-index:900;width:44px;height:44px;border-radius:50%;border:0;background:linear-gradient(135deg,#1F2D4D,#8B1A1A);color:#fff;font-size:20px;display:none}@media print{#dkTop{display:none!important}}';
+  document.head.appendChild(st);
+  var t=document.createElement('button'); t.id='dkTop'; t.textContent='↑'; t.title='ऊपर जाएँ'; t.onclick=function(){ window.scrollTo(0,0); }; document.body.appendChild(t);
+  window.addEventListener('scroll',function(){ t.style.display=window.scrollY>500?'block':'none'; },{passive:true});
 })();
 </script>
 </body>
