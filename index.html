@@ -25106,7 +25106,7 @@ async function parseDocx(Zip,Parser,data){
   els(x,'tbl').forEach(function(tb){
     var rows=kids(tb,'tr').map(function(tr){ return kids(tr,'tc').map(text); });
     var n=rows[0]&&rows[0].length, h=(rows[0]||[]).join(' ');
-    var k=/लोकेशन|अवकाश|वी\.?आई\.?पी/.test(h)?'':n===8&&/एम\.?पी\.?आर|गुमशुद/.test(h)?'mpr':n===6&&/धरना/.test(h)?'dharna':n===18&&/धारा/.test(h)?'fir':n===11&&/धारा/.test(h)&&/प्रकरण/.test(h)?'loc':n===12&&/मर्ग/.test(h)?'marg':n===14&&/गिरफ/.test(h)?'arr':'';
+    var k=/लोकेशन|अवकाश|वी\.?आई\.?पी/.test(h)?'':n===8&&/एम\.?पी\.?आर|गुमशुद/.test(h)&&/प्रार्थी|परिवादी|विवरण/.test(h)?'mpr':n===6&&/धरना/.test(h)?'dharna':n===18&&/धारा/.test(h)?'fir':n===11&&/धारा/.test(h)&&/प्रकरण/.test(h)?'loc':n===12&&/मर्ग/.test(h)?'marg':n===14&&/गिरफ/.test(h)?'arr':'';
     if(k) rows.slice(1).forEach(function(r){ if(r[1]&&!/अधीक्षक|वृ[ृत्]+ाधिकारी|थानाधिकारी/.test(r[1])&&r.filter(function(c){ return c&&!/^[-–\s.]+$/.test(c); }).length>=3) res[k].push(r); });
   });
   return res;
@@ -25493,7 +25493,7 @@ async function pull(){
     await flush();
     var data=(await server({mrGet:true})).data, before=JSON.stringify(store);
     Object.keys(store).forEach(function(k){ if(store[k].synced&&!store[k].pending&&!data[k]) delete store[k]; });
-    Object.keys(data).forEach(function(k){ if(!(store[k]&&store[k].pending)){ store[k]=data[k]; store[k].synced=1; } });
+    Object.keys(data).forEach(function(k){ if(!(store[k]&&store[k].pending)){ store[k]=data[k]; store[k].synced=1; if(canon(store[k])) store[k].pending=1; } });
     keep();
     if(JSON.stringify(store)!==before&&!curView&&$('morning').classList.contains('on')&&!$('fr')) show($('mrD').value);
   }catch(e){}
@@ -25749,7 +25749,7 @@ VIEWS.dharna=function(r){
 };
 VIEWS.mpr=function(r){
   var seen={}, rows=[];
-  Object.keys(store).sort().forEach(function(day){ if(!inR(day,r)) return; (store[day].mpr||[]).forEach(function(x){
+  Object.keys(store).sort().forEach(function(day){ if(!inR(day,r)) return; (store[day].mpr||[]).filter(goodMpr).forEach(function(x){
     var k=dhPs(x[1])+'|'+String(x[2]).replace(/\s/g,''); if(seen[k]) return; seen[k]=1;
     var age=((String(x[6]).match(/(?:उम्र|उमर|आयु)\s*[-:]?\s*(\d{1,3})/))||[])[1]||''; if(!ageOk(age)) return; rows.push([dmy(day),psName(x[1])].concat(x.slice(2,7),[age],x.slice(7)));
   }); });
@@ -25927,7 +25927,13 @@ $('mrOut').addEventListener('change',function(e){ var k=e.target.getAttribute('d
 (function(){ var b=document.createElement('button'); b.textContent='🧮 पिवट टेबल'; b.setAttribute('data-v','pivot'); $('va').closest('div').appendChild(b); })();
 /* थाना नाम: सेव हमेशा CCTNS वाले थाने के नाम से */
 /* असली MPR: संख्या/दिनांक (अंक) हो और पंक्ति अधिकारी-सूची की न हो */
-function goodMpr(r){ var t=r.join(' '); return /\d/.test(r[2]||'')&&!/अधीक्षक|वृ[ृत्]+ाधिकारी|थानाधिकारी|वीआईपी/.test((r[1]||'')+' '+(r[2]||''))&&!/(^|\s)(HQ|RPS)(\s|$)/.test(t); }
+function goodMpr(r){
+  var word=/[\u0900-\u097FA-Za-z]{3,}/;
+  if(/योग|कुल/.test(r[1]||'')||/अधीक्षक|वृ[ृत्]+ाधिकारी|थानाधिकारी|वीआईपी/.test((r[1]||'')+' '+(r[2]||''))) return false;
+  if(!/\d/.test(r[2]||'')) return false;
+  /* असली MPR में परिवादी, विवरण और गुमशुदा में से कम से कम दो में लिखा हुआ पाठ होता है */
+  return [r[4],r[5],r[6]].filter(function(c){ return word.test(c||''); }).length>=2;
+}
 function canon(d){
   var changed=false;
   if(d.mpr){ var keepRows=d.mpr.filter(goodMpr); if(keepRows.length!==d.mpr.length){ d.mpr=keepRows; changed=true; } }
