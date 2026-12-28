@@ -25027,11 +25027,11 @@ function uni(t){
 }
 /* "मु0न0" जैसे संक्षेप का 0, और दिनांक से चिपका समय अलग करें */
 function cleanNo(t){
-  return String(t||'').replace(/([\u0900-\u097F])[0०](?![0-9])/g,'$1.').replace(/(\d{1,2}\s*[-.\/]\s*\d{1,2}\s*[-.\/]\s*)(20\d\d|\d\d)(?=\d{1,2}[.:]\d\d)/g,'$1$2 ').trim();
+  return String(t||'').replace(/([\u0900-\u097F])[0०](?![0-9०-९])/g,'$1.').replace(/[०-९]/g,function(d){ return String(d.charCodeAt(0)-2406); }).replace(/(\d{1,2}\s*[-.\/]\s*\d{1,2}\s*[-.\/]\s*)(20\d\d|\d\d)(?=\d{1,2}[.:]\d\d)/g,'$1$2 ').trim();
 }
 function num(t){
   t=cleanNo(t);
-  var m=t.match(/(\d+)\s*[@\/]\s*(20\d\d)(?!\d)/);
+  var m=t.match(/(\d+)\s*[@\/][@\/.,\-\s]*(20\d\d)(?!\d)/);
   if(m) return (+m[1])+'/'+m[2];
   m=t.match(/^\D*(\d+)\D+\d{1,2}\s*[-.\/]\s*\d{1,2}\s*[-.\/]\s*(20\d\d|\d\d(?!\d))/);
   if(!m){
@@ -25266,7 +25266,7 @@ function ccNo(e){
 function repNo(t,date){
   t=cleanNo(t); var n=num(t); if(n) return n;
   var m=t.match(/^\D*(\d+)\s*[.\-]\s*(20\d\d)(?!\d)/); if(m) return (+m[1])+'/'+m[2];
-  m=t.match(/^\D*(\d{1,4})(?![\d.\-\/])/); if(!m||!date) return '';
+  m=t.match(/^\D*(\d{1,4})(?![\d.\-\/])/)||t.match(/^\D*(\d{1,4})\s*[@\/]/); if(!m||!date) return '';
   var d=new Date(date+'T00:00:00Z'); d.setUTCDate(d.getUTCDate()-1);
   return (+m[1])+'/'+d.getUTCFullYear();
 }
