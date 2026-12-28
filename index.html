@@ -25031,7 +25031,7 @@ function cleanNo(t){
 }
 function num(t){
   t=cleanNo(t);
-  var m=t.match(/(\d+)\s*[@\/][@\/.,\-\s]*(20\d\d)(?!\d)/);
+  var m=t.match(/(\d+)\s*[.,\-]?\s*[@\/][@\/.,\-\s]*(20\d\d)(?!\d)/);
   if(m) return (+m[1])+'/'+m[2];
   m=t.match(/^\D*(\d+)\D+\d{1,2}\s*[-.\/]\s*\d{1,2}\s*[-.\/]\s*(20\d\d|\d\d(?!\d))/);
   if(!m){
@@ -25263,7 +25263,13 @@ function ccNo(e){
   var m=fir.match(/\d+/), y=String((e.fdc&&e.fdc[3])||(e.gen&&e.gen[3])||(e.sas&&e.sas[1])||'').slice(0,4);
   return m&&/^20\d\d$/.test(y)?(+m[0])+'/'+y:'';
 }
+/* दर्ज प्रकरण का वर्ष = पंजीकरण का वर्ष (रिपोर्ट से एक दिन पहले; 1 जनवरी की रिपोर्ट में पिछला वर्ष) */
 function repNo(t,date){
+  var n=repRaw(t,date); if(!n||!date) return n;
+  var reg=isoIn(t); if(!reg||Math.abs(new Date(date)-new Date(reg))>3*864e5) reg=prevDay(date);
+  return n.split('/')[0]+'/'+reg.slice(0,4);
+}
+function repRaw(t,date){
   t=cleanNo(t); var n=num(t); if(n) return n;
   var m=t.match(/^\D*(\d+)\s*[.\-]\s*(20\d\d)(?!\d)/); if(m) return (+m[1])+'/'+m[2];
   m=t.match(/^\D*(\d{1,4})(?![\d.\-\/])/)||t.match(/^\D*(\d{1,4})\s*[@\/]/); if(!m||!date) return '';
@@ -25652,8 +25658,11 @@ function addCol(aoa){
   }
   if(H<0) return aoa;
   var ix=repIndex(); if(!Object.keys(ix).length) return aoa;
+  var find=window.mrFull?mrDetail():null;
   function v(c){ return c&&c.v!==undefined?c.v:c; }
-  return aoa.map(function(r,i){ if(i<H) return r; return (r||[]).concat([i===H?'मॉर्निंग रिपोर्ट':mrTag(ix,v(r[p]),v(r[f]),dt>=0?v(r[dt]):'')]); });
+  return aoa.map(function(r,i){ if(i<H) return r; var row=(r||[]).concat([i===H?'मॉर्निंग रिपोर्ट':mrTag(ix,v(r[p]),v(r[f]),dt>=0?v(r[dt]):'')]);
+    if(window.mrFull) row=row.concat(i===H?MRH:(find(v(r[p]),v(r[f]),dt>=0?v(r[dt]):'')||MRH.map(function(){ return ''; })));
+    return row; });
 }
 window.mrAddCol=addCol;
 window.mrTagOne=function(t,f,d){ return mrTag(repIndex(),t,f,d); };
@@ -25996,7 +26005,34 @@ VIEWS.nocc=function(r){
 };
 (function(){
   var b=document.createElement('button'); b.textContent='❌ रिपोर्ट में है, CCTNS में नहीं'; b.setAttribute('data-v','nocc'); $('va').closest('div').appendChild(b);
-  var v=document.createElement('small'); v.textContent='संस्करण 194'; v.style.color='#777'; $('va').closest('div').appendChild(v);
+  var v=document.createElement('small'); v.textContent='संस्करण 196'; v.style.color='#777'; $('va').closest('div').appendChild(v);
+})();
+/* ===== यूनिवर्सल सर्च से रिपोर्ट विवरण सहित डाउनलोड ===== */
+var MRH=['रिपोर्ट: परिवादी','रिपोर्ट: घटना स्थल व समय','रिपोर्ट: आरोपी','रिपोर्ट: संक्षिप्त विवरण','रिपोर्ट: माल मशरूका','रिपोर्ट: गिरफ्तार व्यक्ति','रिपोर्ट: गिरफ्तारी दिनांक'];
+function mrDetail(){
+  var ix={};
+  Object.keys(store).sort().forEach(function(day){ var d=store[day];
+    d.fir.concat(d.loc||[]).forEach(function(x){ var h=ps(x[1]); if(h) ix[h[0].toUpperCase()+'|'+repNo(x[2],day)]={day:day,x:x}; }); });
+  return function(thana,fir,date){
+    var t=String(thana||'').trim(), h=ps(t), e=h?h[0].toUpperCase():t.toUpperCase();
+    var no=num(fir), m=String(fir||'').match(/\d+/), y=String(date||'').match(/20\d\d/); if(!no&&m&&y) no=(+m[0])+'/'+y[0];
+    var hit=ix[e+'|'+no]; if(!hit) return null;
+    var a=arrestsFor(store,hit.x,no);
+    return [hit.x[5],hit.x[6],hit.x[7],hit.x[8],hit.x[16]||'',list(a,function(v){ return v[2]; }),list(a,function(v){ return v[7]; })].map(function(v){ v=String(v||''); return /^[=+@\-]/.test(v)?(v==='-'?'':"'"+v):v; });
+  };
+}
+window.mrDownload=function(only){
+  if(typeof univResultsFull==='undefined'||!univResultsFull.length){ alert('पहले खोजें या फ़िल्टर करें।'); return; }
+  var all=univResultsFull, find=mrDetail();
+  if(only){ var sel=all.filter(function(r){ return find(r.psHi,r.fir,r.date); }); if(!sel.length){ alert('इन परिणामों में कोई प्रकरण अपलोड की हुई मॉर्निंग रिपोर्ट में नहीं है।'); return; } univResultsFull=sel; }
+  window.mrFull=true;
+  try{ downloadUnivResults(); } finally { window.mrFull=false; univResultsFull=all; }
+};
+(function(){
+  var ref=document.getElementById('univSearchCount'); if(!ref) return;
+  var bar=document.createElement('div'); bar.style.cssText='display:flex;flex-wrap:wrap;gap:8px;margin:8px 0';
+  [['📥 रिपोर्ट विवरण सहित डाउनलोड',false],['🌅 सिर्फ़ मॉर्निंग रिपोर्ट वाले प्रकरण',true]].forEach(function(x){ var b=document.createElement('button'); b.type='button'; b.textContent=x[0]; b.style.cssText='padding:8px 14px;border-radius:18px;border:0;background:linear-gradient(135deg,#1F2D4D,#8B1A1A);color:#fff;cursor:pointer'; b.onclick=function(){ window.mrDownload(x[1]); }; bar.appendChild(b); });
+  ref.parentNode.insertBefore(bar,ref.nextSibling);
 })();
 /* खाली समय में टुकड़ों में डेटा तैयार, ताकि बटन दबते ही खुले */
 var warmIx=null;
