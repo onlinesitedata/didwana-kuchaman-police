@@ -25025,8 +25025,12 @@ function uni(t){
   t=t.replace(new RegExp('('+C+'[ा-ौंँ]*)Z','g'),'र्$1');
   return t.normalize('NFC');
 }
+/* "मु0न0" जैसे संक्षेप का 0, और दिनांक से चिपका समय अलग करें */
+function cleanNo(t){
+  return String(t||'').replace(/([\u0900-\u097F])[0०](?![0-9])/g,'$1.').replace(/(\d{1,2}\s*[-.\/]\s*\d{1,2}\s*[-.\/]\s*)(20\d\d|\d\d)(?=\d{1,2}[.:]\d\d)/g,'$1$2 ').trim();
+}
 function num(t){
-  t=String(t||'').trim();
+  t=cleanNo(t);
   var m=t.match(/(\d+)\s*[@\/]\s*(20\d\d)(?!\d)/);
   if(m) return (+m[1])+'/'+m[2];
   m=t.match(/^\D*(\d+)\D+\d{1,2}\s*[-.\/]\s*\d{1,2}\s*[-.\/]\s*(20\d\d|\d\d(?!\d))/);
@@ -25054,9 +25058,9 @@ async function parse(lib,data){
   }
   all.sort(function(a,b){ return a.y-b.y||a.x-b.x; });
   function mark(re){ var i=all.find(function(a){ return re.test(a.s); }); return i?i.y:null; }
-  var yC=mark(/BNS\/IPC/), yD=mark(/\(D\)|LFkkuh; ,oa/), yE=mark(/iathc\) exZ/), yF=mark(/fxj¶rkj O;fDr;ksa/), yG=mark(/\(G|MPR|,e-ih-vkj/);
+  var yC=mark(/BNS\/IPC/), yD=mark(/\(D\)|LFkkuh; ,oa/), yE=mark(/iathc\) exZ/), yF=mark(/fxj¶rkj O;fDr;ksa/), yG=mark(/\(G|MPR|,e-ih-vkj/), yL=mark(/yksds'ku ftyk|vodk'k/);
   var dm=all.map(function(a){return a.s;}).join(' ').match(/(\d{2})-(\d{2})-(\d{4})/); if(dm) date=dm[3]+'-'+dm[2]+'-'+dm[1];
-  function table(a,b,xs,pre){ pre=pre||3;
+  function table(a,b,xs,pre){ pre=pre||3; if(yL!=null&&a!=null&&a<yL&&(b==null||b>yL)) b=yL;
     if(a==null) return []; if(b==null) b=a+600;
     var it=all.filter(function(i){ return i.y>a+2&&i.y<b-2; });
     var st=it.filter(function(i){ return i.x<xs[1]-2&&/^\u0001?\s*\d{1,3}\s*[.\-]?(\s|$)/.test(i.s); });
@@ -25101,17 +25105,21 @@ async function parseDocx(Zip,Parser,data){
   if(m) res.date=m[3]+'-'+('0'+m[2]).slice(-2)+'-'+('0'+m[1]).slice(-2);
   els(x,'tbl').forEach(function(tb){
     var rows=kids(tb,'tr').map(function(tr){ return kids(tr,'tc').map(text); });
-    var n=rows[0]&&rows[0].length, k=n===18?'fir':n===11?'loc':n===12?'marg':n===14?'arr':n===6&&/धरना/.test(rows[0].join(' '))?'dharna':n===8&&/थाना/.test(rows[0][1])?'mpr':'';
-    if(k) rows.slice(1).forEach(function(r){ if(r[1]&&r.filter(function(c){ return c&&!/^[-–\s.]+$/.test(c); }).length>=3) res[k].push(r); });
+    var n=rows[0]&&rows[0].length, h=(rows[0]||[]).join(' ');
+    var k=/लोकेशन|अवकाश|वी\.?आई\.?पी/.test(h)?'':n===8&&/एम\.?पी\.?आर|गुमशुद/.test(h)?'mpr':n===6&&/धरना/.test(h)?'dharna':n===18&&/धारा/.test(h)?'fir':n===11&&/धारा/.test(h)&&/प्रकरण/.test(h)?'loc':n===12&&/मर्ग/.test(h)?'marg':n===14&&/गिरफ/.test(h)?'arr':'';
+    if(k) rows.slice(1).forEach(function(r){ if(r[1]&&!/अधीक्षक|वृ[ृत्]+ाधिकारी|थानाधिकारी/.test(r[1])&&r.filter(function(c){ return c&&!/^[-–\s.]+$/.test(c); }).length>=3) res[k].push(r); });
   });
   return res;
 }
 /* थाना नाम सुधार व निवारक पहचान */
-function norm(t){ return String(t||'').normalize('NFD').replace(/पुलिस|थाना|सिटी|शहर/g,'').replace(/[\u093C\u094D\u0902\u0901\s.\-]/g,'').replace(/ी/g,'ि').replace(/ू/g,'ु').replace(/ौ/g,'ो').replace(/ै/g,'े').replace(/ई/g,'इ'); }
+function norm(t){ return String(t||'').normalize('NFD').replace(/[\u093C\u094D\u0902\u0901\s.\-]/g,'').replace(/ी/g,'ि').replace(/ू/g,'ु').replace(/ौ/g,'ो').replace(/ै/g,'े').replace(/ई/g,'इ').replace(/पुलिस|थाना|सिटि|सहर|शहर/g,''); }
+var STEM=[[/महिल|MAHILA/i,'MAHILA'],[/साइबर|सायबर|CYBER/i,'CYBER'],[/कुचा|कुचम/,'KUCHAMAN CITY'],[/डिडव|डिडवा|डिडब/,'DEEDWANA'],[/मोलास|मोलस/,'MAULASAR'],[/खुनख/,'KHUNKHUNA'],[/बरड|बरद/,'BARDWA'],[/लाडन|लाड़न/,'LADNUN'],[/जसव|जसम/,'JASWANTGARH'],[/निमबि|निबि|निमब.*जो|जोधा/,'NIMBI JODHA'],[/^नाव/,'NAWA'],[/मारो|मरोठ/,'MAROTH'],[/चित|चिता/,'CHITAWA'],[/मकरा|मकर/,'MAKRANA'],[/परब|परव/,'PARVATSAR'],[/पिलव|पिलब/,'PEELWA'],[/गछ|गचछ/,'GACHHIPURA'],[/^बड[ुू]?$|^बडु/,'BADU']];
 function dist(a,b){ var p=[],i,j; for(j=0;j<=b.length;j++) p[j]=j; for(i=1;i<=a.length;i++){ var q=[i]; for(j=1;j<=b.length;j++) q[j]=Math.min(q[j-1]+1,p[j]+1,p[j-1]+(a[i-1]===b[j-1]?0:1)); p=q; } return p[b.length]; }
 function fixPs(name,list){
   /* फ़ॉन्ट न बदल पाए अंग्रेज़ी अक्षर (जैसे ykMuq) व "वृत..." हटाएँ */
   name=String(name||'').replace(/[A-Za-z][^\s\u0900-\u097F]*/g,function(w){ return /^(cyber|mahila)/i.test(w)?w:uni(w); }).replace(/वृ[ृत्]+.*$/,'').trim();
+  var nn=norm(name), st=nn&&STEM.find(function(x){ return x[0].test(nn); });
+  if(st){ var hit=list.find(function(k){ return k[0].toUpperCase().indexOf(st[1])===0; }); if(hit) return hit; }
   var sp=/महिला/.test(name)?'MAHILA':/सा[ईइ]बर/.test(name)?'CYBER':'';
   if(sp) return list.find(function(k){ return k[0].indexOf(sp)===0; })||null;
   var t=norm(name), best=null, bd=9, tie=false;
@@ -25256,7 +25264,7 @@ function ccNo(e){
   return m&&/^20\d\d$/.test(y)?(+m[0])+'/'+y:'';
 }
 function repNo(t,date){
-  t=String(t||'').trim(); var n=num(t); if(n) return n;
+  t=cleanNo(t); var n=num(t); if(n) return n;
   var m=t.match(/^\D*(\d+)\s*[.\-]\s*(20\d\d)(?!\d)/); if(m) return (+m[1])+'/'+m[2];
   m=t.match(/^\D*(\d{1,4})(?![\d.\-\/])/); if(!m||!date) return '';
   var d=new Date(date+'T00:00:00Z'); d.setUTCDate(d.getUTCDate()-1);
@@ -25309,7 +25317,7 @@ function firRows(d){
   return d.fir.map(function(r){
     var no=repNo(r[2],d.date), c=cctns(r[1],no);
     var a=arrestsFor(store,r,no);
-    return [c.found?'✅ मिला':why(r[1],no),psName(r[1]),no||r[2],c.reg||r[2],c.sec||(r[3]?secText(r[3])+' (रिपोर्ट से)':''),c.kind||crimeKind(secText(r[3]))||r[4],c.type,c.sub,c.io||r[11],c.st,c.dd,c.lim,c.days,r[5],r[6],r[7],r[8],r[16],
+    return [c.found?'✅ मिला':why(r[1],no),psName(r[1]),no||r[2],c.reg||dmy(isoIn(r[2]))||r[2],c.sec||(r[3]?secText(r[3])+' (रिपोर्ट से)':''),c.kind||crimeKind(secText(r[3]))||r[4],c.type,c.sub,c.io||r[11],c.st,c.dd,c.lim,c.days,r[5],r[6],r[7],r[8],r[16],
       list(a,function(x){return x[2];}),list(a,gender),list(a,function(x){return x[7];}),a.length];
   });
 }
@@ -25521,8 +25529,12 @@ function persons(text){
   });
 }
 function isoIn(t){
-  var m=String(t||'').match(/(\d{1,2})\s*[.\-\/]\s*(\d{1,2})\s*[.\-\/]\s*(20\d\d|\d\d)(?!\d)/); if(!m||+m[2]>12||+m[1]>31) return '';
-  return (m[3].length===2?'20':'')+m[3]+'-'+('0'+m[2]).slice(-2)+'-'+('0'+m[1]).slice(-2);
+  var x=cleanNo(t), re=/(\d{1,2})\s*[.\-\/]\s*(\d{1,2})\s*[.\-\/]\s*(20\d\d|\d\d)(?!\d)/g, m;
+  while((m=re.exec(x))){
+    if(+m[2]>=1&&+m[2]<=12&&+m[1]>=1&&+m[1]<=31&&!/\d/.test(x.charAt(m.index-1))) return (m[3].length===2?'20':'')+m[3]+'-'+('0'+m[2]).slice(-2)+'-'+('0'+m[1]).slice(-2);
+    re.lastIndex=m.index+1;
+  }
+  return '';
 }
 function dmy(x){ return x?x.split('-').reverse().join('-'):''; }
 var PH=['गिरफ्तारी दिनांक','थाना','नाम','पिता/पति','उम्र','जेंडर','पता','कार्यवाही','FIR सं./वर्ष','धारा'];
@@ -25914,8 +25926,11 @@ VIEWS.ana=function(r){ var all=facts(r); return oldAna(r)+summary(all,'थान
 $('mrOut').addEventListener('change',function(e){ var k=e.target.getAttribute('data-pv'); if(!k) return; PV[k]=e.target.value; view('pivot'); });
 (function(){ var b=document.createElement('button'); b.textContent='🧮 पिवट टेबल'; b.setAttribute('data-v','pivot'); $('va').closest('div').appendChild(b); })();
 /* थाना नाम: सेव हमेशा CCTNS वाले थाने के नाम से */
+/* असली MPR: संख्या/दिनांक (अंक) हो और पंक्ति अधिकारी-सूची की न हो */
+function goodMpr(r){ var t=r.join(' '); return /\d/.test(r[2]||'')&&!/अधीक्षक|वृ[ृत्]+ाधिकारी|थानाधिकारी|वीआईपी/.test((r[1]||'')+' '+(r[2]||''))&&!/(^|\s)(HQ|RPS)(\s|$)/.test(t); }
 function canon(d){
   var changed=false;
+  if(d.mpr){ var keepRows=d.mpr.filter(goodMpr); if(keepRows.length!==d.mpr.length){ d.mpr=keepRows; changed=true; } }
   ['fir','loc','marg','arr','mpr','dharna'].forEach(function(k){ (d[k]||[]).forEach(function(r){
     var raw=String(r[1]||''), name=k==='dharna'?String(raw).replace(/वृ[ृत्]+.*$/,'').replace(/पुलिस|थाना/g,' ').trim():raw, h=ps(name);
     if(h&&h[1]!==raw){ r[1]=h[1]; changed=true; }
