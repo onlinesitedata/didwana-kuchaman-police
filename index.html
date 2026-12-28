@@ -25112,8 +25112,8 @@ async function parseDocx(Zip,Parser,data){
   return res;
 }
 /* थाना नाम सुधार व निवारक पहचान */
-function norm(t){ return String(t||'').normalize('NFD').replace(/[\u093C\u094D\u0902\u0901\s.\-]/g,'').replace(/ी/g,'ि').replace(/ू/g,'ु').replace(/ौ/g,'ो').replace(/ै/g,'े').replace(/ई/g,'इ').replace(/पुलिस|थाना|सिटि|सहर|शहर/g,''); }
-var STEM=[[/महिल|MAHILA/i,'MAHILA'],[/साइबर|सायबर|CYBER/i,'CYBER'],[/कुचा|कुचम/,'KUCHAMAN CITY'],[/डिडव|डिडवा|डिडब/,'DEEDWANA'],[/मोलास|मोलस/,'MAULASAR'],[/खुनख/,'KHUNKHUNA'],[/बरड|बरद/,'BARDWA'],[/लाडन|लाड़न/,'LADNUN'],[/जसव|जसम/,'JASWANTGARH'],[/निमबि|निबि|निमब.*जो|जोधा/,'NIMBI JODHA'],[/^नाव/,'NAWA'],[/मारो|मरोठ/,'MAROTH'],[/चित|चिता/,'CHITAWA'],[/मकरा|मकर/,'MAKRANA'],[/परब|परव/,'PARVATSAR'],[/पिलव|पिलब/,'PEELWA'],[/गछ|गचछ/,'GACHHIPURA'],[/^बड[ुू]?$|^बडु/,'BADU']];
+function norm(t){ return String(t||'').normalize('NFD').replace(/[\u093C\u094D\u0902\u0901\s.\-]/g,'').replace(/ी/g,'ि').replace(/ू/g,'ु').replace(/ौ/g,'ो').replace(/ै/g,'े').replace(/ई/g,'इ').replace(/ष/g,'श').replace(/पुलिस|पिएस|थाना|सिटि|सहर|शहर/g,''); }
+var STEM=[[/महिल|MAHILA/i,'MAHILA'],[/साइबर|सायबर|CYBER/i,'CYBER'],[/कुचा|कुचम/,'KUCHAMAN CITY'],[/डिडव|डिडवा|डिडब/,'DEEDWANA'],[/मोलास|मोलस/,'MAULASAR'],[/खुनख/,'KHUNKHUNA'],[/बरड|बरद/,'BARDWA'],[/लाडन|लाड़न/,'LADNUN'],[/जसव|जसम/,'JASWANTGARH'],[/निमबि|निबि|निमब.*जो|जोधा/,'NIMBI JODHA'],[/^नाव/,'NAWA'],[/मारो|मरोठ|मोराठ|मराठ/,'MAROTH'],[/चित|चिता/,'CHITAWA'],[/मकरा|मकर/,'MAKRANA'],[/परब|परव/,'PARVATSAR'],[/पिलव|पिलब/,'PEELWA'],[/गछ|गचछ/,'GACHHIPURA'],[/^बड[ुू]?$|^बडु/,'BADU']];
 function dist(a,b){ var p=[],i,j; for(j=0;j<=b.length;j++) p[j]=j; for(i=1;i<=a.length;i++){ var q=[i]; for(j=1;j<=b.length;j++) q[j]=Math.min(q[j-1]+1,p[j]+1,p[j-1]+(a[i-1]===b[j-1]?0:1)); p=q; } return p[b.length]; }
 function fixPs(name,list){
   /* फ़ॉन्ट न बदल पाए अंग्रेज़ी अक्षर (जैसे ykMuq) व "वृत..." हटाएँ */
@@ -25317,7 +25317,7 @@ function firRows(d){
   return d.fir.map(function(r){
     var no=repNo(r[2],d.date), c=cctns(r[1],no);
     var a=arrestsFor(store,r,no);
-    return [c.found?'✅ मिला':why(r[1],no),psName(r[1]),no||r[2],c.reg||dmy(isoIn(r[2]))||r[2],c.sec||(r[3]?secText(r[3])+' (रिपोर्ट से)':''),c.kind||crimeKind(secText(r[3]))||r[4],c.type,c.sub,c.io||r[11],c.st,c.dd,c.lim,c.days,r[5],r[6],r[7],r[8],r[16],
+    return [c.found?okLabel(r):why(r[1],no),psName(r[1]),no||r[2],c.reg||dmy(isoIn(r[2]))||r[2],c.sec||(r[3]?secText(r[3])+' (रिपोर्ट से)':''),c.kind||crimeKind(secText(r[3]))||r[4],c.type,c.sub,c.io||r[11],c.st,c.dd,c.lim,c.days,r[5],r[6],r[7],r[8],r[16],
       list(a,function(x){return x[2];}),list(a,gender),list(a,function(x){return x[7];}),a.length];
   });
 }
@@ -25936,6 +25936,11 @@ function goodMpr(r){
 }
 function canon(d){
   var changed=false;
+  /* कॉलम-संख्या, "योग" और खाली पंक्तियाँ हटाएँ */
+  ['fir','loc','marg','arr'].forEach(function(k){ if(!d[k]) return; var good=d[k].filter(function(r){
+    var th=String(r[1]||''); if(/योग|कुल/.test(th)) return false;
+    return !/^[\s\d_\-–.]*$/.test(th)||r.slice(2).filter(function(c){ return /[\u0900-\u097FA-Za-z]{3,}/.test(c||''); }).length>=2;
+  }); if(good.length!==d[k].length){ d[k]=good; changed=true; } });
   if(d.mpr){ var keepRows=d.mpr.filter(goodMpr); if(keepRows.length!==d.mpr.length){ d.mpr=keepRows; changed=true; } }
   ['fir','loc','marg','arr','mpr','dharna'].forEach(function(k){ (d[k]||[]).forEach(function(r){
     var raw=String(r[1]||''), name=k==='dharna'?String(raw).replace(/वृ[ृत्]+.*$/,'').replace(/पुलिस|थाना/g,' ').trim():raw, h=ps(name);
@@ -25944,6 +25949,55 @@ function canon(d){
   return changed;
 }
 setTimeout(function(){ var n=0; Object.keys(store).forEach(function(k){ if(canon(store[k])){ store[k].pending=1; n++; } }); if(n) keep(); },1500);
+/* ===== गलत FIR संख्या का CCTNS से सुधार ===== */
+var BYD=null;
+function byDay(){
+  var ix=cIdx(); if(BYD&&BYD.ix===ix) return BYD;
+  var m={}; ix.map.forEach(function(o){
+    var iso=String((o.f&&o.f[3])||(o.g&&o.g[3])||(o.s&&o.s[1])||'').slice(0,10); if(!iso||!o.no) return;
+    (m[o.ps+'|'+iso]=m[o.ps+'|'+iso]||[]).push(o.no);
+  });
+  return BYD={ix:ix,m:m};
+}
+function nums(t){ return String(t||'').replace(/(19|20)\d\d/g,' ').match(/\d+/g)||[]; }
+function typo(a,b){ /* एक ही संख्या पर गलत वर्ष, या एक अंक का फ़र्क */
+  var x=a.split('/'), y=b.split('/'); if(x[0]===y[0]) return x[1]!==y[1];
+  return x[1]===y[1]&&x[0].length===y[0].length&&x[0].split('').filter(function(c,i){ return c!==y[0][i]; }).length===1;
+}
+function fixNos(d,day){
+  var idx=byDay().m, used={}, changed=0;
+  var rows=d.fir.concat(d.loc||[]);
+  rows.forEach(function(r){ var h=ps(r[1]); if(h) used[h[0]+'|'+repNo(r[2],day)]=1; });
+  rows.forEach(function(r){
+    var h=ps(r[1]); if(!h||String(r[2]).indexOf('| मूल:')>=0) return;
+    var no=repNo(r[2],day), want=isoIn(r[2])||prevDay(day); if(!no) return;
+    var c=cctns(r[1],no); if(c.found&&c.iso&&Math.abs(daysBetween(c.iso,want))<=2) return;
+    var list=(idx[h[0].toUpperCase()+'|'+want]||[]).filter(function(n){
+      if(!typo(no,n)||used[h[0]+'|'+n]) return false;
+      var s=nums(cctns(r[1],n).sec); return nums(r[3]).some(function(v){ return +v>10&&s.indexOf(v)>=0; });
+    });
+    if(list.length===1){ r[2]=list[0]+' '+dmy(want)+' | मूल: '+r[2]; used[h[0]+'|'+list[0]]=1; changed++; }
+  });
+  return changed;
+}
+function fixAllNos(){
+  if(!getFirDB().size) return;
+  var n=0; Object.keys(store).forEach(function(k){ var c=fixNos(store[k],k); if(c){ store[k].pending=1; n+=c; } });
+  if(n){ keep(); if(window.dkToast) dkToast('✅ '+n+' FIR संख्या CCTNS के अनुसार सुधारी गई।','#146c2e',6000); }
+}
+setTimeout(fixAllNos,9000);
+function okLabel(r){ var m=String(r[2]).split(' | मूल: '); return m[1]?'✅ मिला (सुधारा, मूल: '+m[1].slice(0,25)+')':'✅ मिला'; }
+VIEWS.nocc=function(r){
+  var rows=[];
+  Object.keys(store).sort().reverse().forEach(function(day){ if(!inR(day,r)) return; var d=store[day];
+    d.fir.concat(d.loc||[]).forEach(function(x){ var no=repNo(x[2],day); if(cctns(x[1],no).found) return;
+      rows.push([why(x[1],no),dmy(day),psName(x[1]),no||x[2],x[2],x[3],x[4],x[5],x[6],x[7],x[8]]); }); });
+  return sec3('मॉर्निंग रिपोर्ट में है, CCTNS में नहीं',['कारण','रिपोर्ट दिनांक','थाना','FIR सं./वर्ष','रिपोर्ट में लिखा','धारा','शीर्षक','परिवादी','घटना स्थल व समय','आरोपी','संक्षिप्त विवरण'],rows);
+};
+(function(){
+  var b=document.createElement('button'); b.textContent='❌ रिपोर्ट में है, CCTNS में नहीं'; b.setAttribute('data-v','nocc'); $('va').closest('div').appendChild(b);
+  var v=document.createElement('small'); v.textContent='संस्करण 194'; v.style.color='#777'; $('va').closest('div').appendChild(v);
+})();
 /* खाली समय में टुकड़ों में डेटा तैयार, ताकि बटन दबते ही खुले */
 var warmIx=null;
 function warm(){
@@ -25976,6 +26030,7 @@ $('mrF').onchange=async function(){
       if(!d.date||!(d.fir.length+d.marg.length+d.arr.length)) throw 0;
       canon(d);
       if(!confirmDate(d,f.name)) continue;
+      try{ fixNos(d,d.date); }catch(e){}
       store[d.date]=d; keep(); last=d.date;
       done.push(d.date+': प्रकरण '+d.fir.length+', मर्ग '+d.marg.length+', गिरफ्तारी '+d.arr.length);
       try{ await server({mrSave:d}); d.synced=1; keep(); }catch(e){ d.pending=1; keep(); local.push(d.date); }
