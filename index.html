@@ -25802,14 +25802,25 @@ var B='(?:^|[^\\u0900-\\u097F])', Z='(?![\\u0900-\\u097F])';
 var TWO=/मोटर\s*-?\s*सा[इई]कि?ल|बा[इई]क|स्कूटी|स्कूटर|मोपेड|दुपहिया|बुलेट/;
 var FOUR=new RegExp(B+'(कार|जीप|बोलेरो|पिक\\s*-?\\s*अप|ट्रक|ट्रे?ै?क्टर|डम्पर|डंपर|कैम्पर|केम्पर|स्कार्पियो|स्कॉर्पियो|चौपहिया|गाड़ी|गाडी)'+Z);
 var ANIM=[['भैंस','भै?ें?ंस(?:ें|ों)?|पाड[ाीे]'],['गाय / गौवंश','गाय(?:ें|ों)?|बछड़[ाीे]|बछड[ाीे]|गौवंश|सांड|बैल'],['बकरी','बकर(?:ी|ा|े|ियां|ियाँ|ियों|ीया)'],['भेड़','भेड़(?:ें|ों)?|भेड(?:ें|ों)?'],['ऊँट','ऊ[ंँ]ट(?:ों)?|ऊ[ंँ]टनी'],['घोड़ा','घोड़[ाीे]|घोड[ाीे]']].map(function(a){ return [a[0],new RegExp(B+'(?:'+a[1]+')'+Z)]; });
-function special(text,sec){
+function special(text,sec,extra){
   var t=String(text||''), out=[];
-  var mining=/खान[^\n]{0,20}खनिज|खनिज|MMDR|MINES/i.test(sec||'')||/खनन|बजरी|खनिज|रॉयल्टी|रोयल्टी/.test(t);
-  var theft=/चोरी|चुरा/.test(t)||/धारा [^\n-]*\b(303|305|379|380)\b/.test(sec||'');
-  if(theft){
-    if(!mining&&TWO.test(t)) out.push(['दुपहिया वाहन चोरी',(t.match(TWO)||[''])[0]]);
-    var f=t.match(FOUR); if(f&&!mining) out.push(['चौपहिया / भारी वाहन चोरी',f[1]]);
-    ANIM.forEach(function(a){ if(a[1].test(t)) out.push(['पशु चोरी',a[0]]); });
+  var mining=/खान[^\n]{0,20}खनिज|खनिज|MMDR|MINES/i.test(sec||'')||/खनन|बजरी|खनिज|रॉयल्टी|रोयल्टी/.test(t+' '+(extra||''));
+  var theft=/चोरी|चुरा|चोरो/.test(t)||/धारा [^\n-]*\b(303|305|379|380)\b/.test(sec||'');
+  var TH='(?:चोरी|चुरा|चोर|पार\\s*कर|खोल\\s*कर\\s*ले|काट\\s*कर\\s*ले|ले\\s*(?:गय|जान))';
+  /* वस्तु और "चोरी" एक ही वाक्य में पास-पास हों */
+  function near(re){ var w=re.source, rx=new RegExp('(?:'+w+')[^।]{0,45}?'+TH+'|'+TH+'[^।]{0,30}?(?:'+w+')','g'), m;
+    /* बीच में नुकसान/रुपये/जेवर हों तो चोरी उस वस्तु की नहीं */
+    while((m=rx.exec(t))){ if(!/नुकसान|क्षति|तोड़?|रुप|रूप|पैस|जेवर/.test(m[0])) return true; rx.lastIndex=m.index+1; }
+    return false; }
+  if(theft&&!mining){
+    var temple=/मंदिर\s*(?:में|से|के\s*(?:ताल|दान|गेट|अन्दर|अंदर|मुकुट|छत्र)|का\s*(?:ताला|दान))|छत्र|दान\s*पात्र/.test(t);
+    if(temple) out.push(['मंदिर में चोरी','']);
+    if(/टावर|टॉवर/.test(t)) out.push(['मोबाइल टावर में चोरी','']);
+    var el=t.match(/ट्रांसफ[ाॉ]?र्?मर|केबल|इन्वर्टर|सोलर|बैटरी|विद्युत\s*(?:तार|मोटर|पोल|उपकरण)|बिजली\s*(?:के\s*)?(?:तार|मोटर|पोल)|(?:पानी|ट्यूबवेल|बोरवेल)\s*की\s*मोटर/);
+    if(el) out.push(['विद्युत उपकरण / तार चोरी',el[0]]);
+    if(near(TWO)) out.push(['दुपहिया वाहन चोरी',(t.match(TWO)||[''])[0]]);
+    var f=t.match(FOUR); if(f&&near(new RegExp(f[1]))) out.push(['चौपहिया / भारी वाहन चोरी',f[1]]);
+    if(!temple) ANIM.forEach(function(a){ var h=t.match(a[1]); if(h&&near(new RegExp(h[0].replace(/^[^\u0900-\u097F]/,'')))) out.push(['पशु चोरी',a[0]]); });
   }
   if(/विदेश|वीज़?ा|वीज़ा|वर्क\s*परमिट|इमिग्रेशन|खाड़ी|दुबई|कुवैत|सऊदी|साउदी|ओमान|कतर|बहरीन|इराक|मलेशिया|सिंगापुर|थाईलैंड|कम्बोडिया|कंबोडिया|कनाडा|अमेरिका|यूरोप|इटली|रूस|लंदन/.test(t)&&(/ठग|धोखा|धोखे|झांसा|झाँसा|हड़प|हडप|रुपये|रूपये|रुपए|रकम|राशि|पैसे|लाख/.test(t)||/\b(318|420)\b/.test(sec||''))) out.push(['विदेश भेजने / वीज़ा के नाम पर ठगी','']);
   return out;
@@ -25820,11 +25831,11 @@ VIEWS.vishesh=function(r){
     var no=repNo(x[2],day), th=psName(x[1]), k=th+'|'+no; if(seen[k]) return;
     var c=cctns(x[1],no), iso=c.iso||prevDay(day); if(!inR(iso,r)) return; seen[k]=1;
     var sec=c.sec||secText(x[3]);
-    special([x[4],x[8],x[16]||'',(c.subs||[]).join(' ')].join(' '),sec).forEach(function(m){
+    special([x[4],x[8]].join(' '),sec,[x[16]||'',(c.subs||[]).join(' ')].join(' ')).forEach(function(m){
       list.push({iso:iso,cat:m[0],item:m[1],ps:th,row:[m[0],m[1],th,no,dmy(iso),sec,(c.type||''),(c.sub||''),c.io||'',c.st||'',x[5],x[6],x[8]]});
     });
   }); });
-  var cats=['दुपहिया वाहन चोरी','चौपहिया / भारी वाहन चोरी','पशु चोरी','विदेश भेजने / वीज़ा के नाम पर ठगी'];
+  var cats=['दुपहिया वाहन चोरी','चौपहिया / भारी वाहन चोरी','पशु चोरी','मंदिर में चोरी','मोबाइल टावर में चोरी','विद्युत उपकरण / तार चोरी','विदेश भेजने / वीज़ा के नाम पर ठगी'];
   var psl=Array.from(new Set(list.map(function(x){ return x.ps; }))).sort();
   function n(p,c,st){ return list.filter(function(x){ return (!p||x.ps===p)&&x.cat===c&&(!st||st.test(x.row[9])); }).length; }
   var sum=psl.map(function(p){ return [p].concat(cats.map(function(c){ return n(p,c); })); });
@@ -25870,11 +25881,21 @@ VIEWS.police=function(r){
 };
 (function(){ var b=document.createElement('button'); b.textContent='👮 पुलिस पर हमला / राजकार्य बाधा'; b.setAttribute('data-v','police'); $('va').closest('div').appendChild(b); })();
 /* ===== खनन प्रकरण: किसके द्वारा दर्ज ===== */
-var MINEDES=/(सहायक\s*खनि(?:ज)?\s*अभियंता|खनि(?:ज)?\s*अभियंता|खनि(?:ज)?\s*कार्यदेशक|खनि(?:ज)?\s*रक्षक|खनि(?:ज)?\s*निरीक्षक|फोरमे?ै?न|सर्वेयर|भू[\s\-]*वैज्ञानिक|खनिज?\s*विभाग|खान\s*विभाग|माइनिंग|माईनिंग)/;
-function mineBy(comp){
-  var t=String(comp||''), m=t.match(MINEDES); if(m) return {by:'माइनिंग विभाग',rank:m[1]};
-  RANKRE.lastIndex=0; var r=RANKRE.exec(t); if(r) return {by:'पुलिस',rank:r[1]};
-  return {by:t?'अन्य':'विवरण उपलब्ध नहीं',rank:''};
+var MINEDES=/((?:वरिष्ठ\s*|सहायक\s*)?खनि(?:ज)?\.?\s*(?:अभियंता|अभियन्ता|कार्यदेशक|रक्षक|निरीक्षक)|(?:सहायक\s*)?अभियन्?ं?ता\s*,?\s*खान|फोरमे?ै?न|सर्वेयर|भू[\s\-]*वैज्ञानिक|भू[\s\-]*विज्ञान|खनिज?\s*विभाग|खान\s*(?:एवं\s*)?(?:भू[^,]{0,10})?विभाग|माइनिंग|माईनिंग)/;
+var PRANK=/(?:^|[^\u0900-\u097FA-Za-z])(सउनी|है0\s*का(?:नि)?0?|हे\.?\s*का(?:नि)?\.?|पु\.?\s*नि\.|नि\.?\s*पु\.|एचसी|उ0नि0|स0उ0नि0|कानि0|ASI|SHO|SI|HC|CI|Inspector|Constable)(?![\u0900-\u097FA-Za-z])/i;
+function mineBy(comp,brief){
+  var t=String(comp||''), b=String(brief||''), m=t.match(MINEDES); if(m) return {by:'माइनिंग विभाग',rank:m[1]};
+  RANKRE.lastIndex=0; var r=RANKRE.exec(t)||PRANK.exec(t); if(r) return {by:'पुलिस',rank:r[1]};
+  m=b.match(MINEDES); if(m&&/रिपोर्ट|पेश|प्रार्थना|इस्तगासा|जप्त|पकड़/.test(b)) return {by:'माइनिंग विभाग',rank:m[1]};
+  if(/मय\s*(?:पुलिस\s*)?जा[प्फ]्?ता|दौराने?\s*(?:गश्त|नाकाबंदी|नाकाबन्दी)|दौरान\s*(?:गश्त|नाकाबंदी)|पुलिस\s*(?:द्वारा|पार्टी|टीम|जाप्ता)/.test(b)) return {by:'पुलिस',rank:(RANKRE.lastIndex=0,(RANKRE.exec(b)||[])[1]||'')};
+  return {by:t||b?'अन्य':'विवरण उपलब्ध नहीं',rank:''};
+}
+function hasAssault(sec){
+  return String(sec||'').split(/\n|; /).some(function(l){
+    var p=l.split(' - '), act=p.slice(1).join(' - ');
+    var set=/बी\.एन\.एस\.(?!एस)|BNS(?!S)/i.test(act)?/^(109|110|115|117|118|121|122|125|130|131|132|189|191|221)(\(|$)/:/भा\.द\.सं|IPC/i.test(act)?/^(147|148|307|323|324|325|326|332|333|352|353)(\(|$|-)/:null;
+    return set&&p[0].replace('धारा ','').split(/,\s*/).some(function(n){ return set.test(n.trim()); });
+  });
 }
 function mineAct(t){
   t=String(t||'');
@@ -25889,8 +25910,8 @@ VIEWS.mine=function(r){
   var list=[], done={};
   function add(th,no,iso,sec,extra,io,st,b){
     var x=b?b.x:null; if(!inR(iso,r)||!isMine([x?x[4]:'',x?x[8]:'',x?x[16]||'':'',extra].join(' '),sec)) return;
-    var w=mineBy(x?x[5]:'');
-    list.push({iso:iso,ps:th,by:w.by,row:[w.by,w.rank,mineAct(x?x[8]+' '+(x[16]||''):''),mineral(x?x[8]+' '+(x[16]||''):''),th,no,dmy(iso),sec,x?x[5]:'',x?x[6]:'',x?x[7]:'',x?x[16]||'':'',x?x[8]:'',io,st]});
+    var w=mineBy(x?x[5]:'',x?x[8]:'');
+    list.push({iso:iso,ps:th,by:w.by,atk:hasAssault(sec),row:[w.by,w.rank,mineAct(x?x[8]+' '+(x[16]||''):''),mineral(x?x[8]+' '+(x[16]||''):''),th,no,dmy(iso),sec,x?x[5]:'',x?x[6]:'',x?x[7]:'',x?x[16]||'':'',x?x[8]:'',io,st]});
   }
   allFirs().forEach(function(c){ var k=c.row[1]+'|'+c.row[2]; done[k]=1; add(c.row[1],c.row[2],c.iso,c.sec,(c.subs||[]).join(' '),c.io,c.st,brief[k]); });
   Object.keys(brief).forEach(function(k){ if(done[k]) return; var b=brief[k]; add(b.th,b.no,prevDay(b.day),secText(b.x[3]),'',b.x[11]||'','CCTNS में नहीं',b); });
@@ -25898,7 +25919,8 @@ VIEWS.mine=function(r){
   var bys=['पुलिस','माइनिंग विभाग','अन्य','विवरण उपलब्ध नहीं'], head=['दर्जकर्ता','रैंक / पद','खनन / परिवहन','खनिज पदार्थ','थाना','FIR सं./वर्ष','दिनांक','धारा','परिवादी','घटना स्थल व समय','आरोपी','माल / वाहन','संक्षिप्त विवरण','अनुसंधान अधिकारी','नतीजा / स्थिति'];
   var psl=Array.from(new Set(list.map(function(x){ return x.ps; }))).sort();
   var sum=psl.concat(['कुल योग']).map(function(p){ var a=list.filter(function(x){ return p==='कुल योग'||x.ps===p; }); return [p].concat(bys.map(function(b){ return a.filter(function(x){ return x.by===b; }).length; }),[a.length]); });
-  return bars('खनन / परिवहन',count(list,function(x){ return x.row[2]; }))+sec3('खनन प्रकरण: थाना-वार',['थाना'].concat(bys,['योग']),sum)+bys.map(function(b){ var a=list.filter(function(x){ return x.by===b; }); return sec3((b==='विवरण उपलब्ध नहीं'?'रिपोर्ट विवरण उपलब्ध नहीं':b+' द्वारा दर्ज'),head,a.map(function(x){ return x.row; })); }).join('');
+  return bars('खनन / परिवहन',count(list,function(x){ return x.row[2]; }))+sec3('खनन प्रकरण: थाना-वार',['थाना'].concat(bys,['योग']),sum)+bys.map(function(b){ var a=list.filter(function(x){ return x.by===b; }); return sec3((b==='विवरण उपलब्ध नहीं'?'रिपोर्ट विवरण उपलब्ध नहीं':b+' द्वारा दर्ज'),head,a.map(function(x){ return x.row; })); }).join('')+
+    sec3('खनन के साथ मारपीट / हमले की धारा वाले प्रकरण',head,list.filter(function(x){ return x.atk; }).map(function(x){ return x.row; }));
 };
 (function(){ var b=document.createElement('button'); b.textContent='⛏️ खनन प्रकरण'; b.setAttribute('data-v','mine'); $('va').closest('div').appendChild(b); })();
 /* ===== थाना / वृत्त / माह सारणी व पिवट ===== */
@@ -26013,7 +26035,7 @@ VIEWS.nocc=function(r){
 };
 (function(){
   var b=document.createElement('button'); b.textContent='❌ रिपोर्ट में है, CCTNS में नहीं'; b.setAttribute('data-v','nocc'); $('va').closest('div').appendChild(b);
-  var v=document.createElement('small'); v.textContent='संस्करण 197'; v.style.color='#777'; $('va').closest('div').appendChild(v);
+  var v=document.createElement('small'); v.textContent='संस्करण 198'; v.style.color='#777'; $('va').closest('div').appendChild(v);
 })();
 /* ===== यूनिवर्सल सर्च से रिपोर्ट विवरण सहित डाउनलोड ===== */
 var MRH=['रिपोर्ट: परिवादी','रिपोर्ट: घटना स्थल व समय','रिपोर्ट: आरोपी','रिपोर्ट: संक्षिप्त विवरण','रिपोर्ट: माल मशरूका','रिपोर्ट: गिरफ्तार व्यक्ति','रिपोर्ट: गिरफ्तारी दिनांक'];
