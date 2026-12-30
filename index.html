@@ -25154,7 +25154,10 @@ function key(){ var k=localStorage.getItem('dkPubKey')||prompt('PUBLISH KEY ड�
 async function server(body){
   var k=key(); if(!k) throw 0; body.key=k; body.type='morning'; body.secret=getSheetWriteSecret();
   var j=await (await fetch(SHEET_WRITE_URL,{method:'POST',body:JSON.stringify(body)})).json();
-  if(!j.ok){ if(/Invalid key/.test(j.error||'')) localStorage.removeItem('dkPubKey'); throw 0; } return j;
+  if(!j.ok&&j.error==='stale'&&body.mrSave){ delete body.mrSave.pending; if(window.dkToast) dkToast('⚠️ '+body.mrSave.date+': सर्वर पर नया डेटा है, वही रखा गया।','#b00020',7000); setTimeout(pull,500); return j; }
+  if(!j.ok){ if(/Invalid key/.test(j.error||'')) localStorage.removeItem('dkPubKey'); throw 0; }
+  if(body.mrSave&&j.at){ body.mrSave.at=j.at; delete body.mrSave.force; }
+  return j;
 }
 function ps(n){ return fixPs(n,Object.entries(ENG2HI_PS)); }
 function psName(n){ var h=ps(n); return h?h[1]:n+' ⚠️'; }
@@ -25505,14 +25508,29 @@ async function pull(){
   if(!localStorage.getItem('dkPubKey')) return;
   try{
     await flush();
-    var data=(await server({mrGet:true})).data, before=JSON.stringify(store);
+    var got=await server({mrGet:true}), data=got.data, before=JSON.stringify(store); if(got.ver!==undefined) lastVer=got.ver;
     Object.keys(store).forEach(function(k){ if(store[k].synced&&!store[k].pending&&!data[k]) delete store[k]; });
-    Object.keys(data).forEach(function(k){ if(!(store[k]&&store[k].pending)){ store[k]=data[k]; store[k].synced=1; if(canon(store[k])) store[k].pending=1; } });
+    Object.keys(data).forEach(function(k){ if(!(store[k]&&store[k].pending)){ store[k]=data[k]; store[k].synced=1; canon(store[k]); } });
+    lastSync=Date.now();
     keep();
-    if(JSON.stringify(store)!==before&&!curView&&$('morning').classList.contains('on')&&!$('fr')) show($('mrD').value);
+    if(JSON.stringify(store)!==before&&$('morning').classList.contains('on')&&!$('fr')&&curView!=='edit'){ if(curView) view(curView); else show($('mrD').value); }
   }catch(e){}
 }
-setInterval(function(){ if($('morning')&&$('morning').classList.contains('on')&&!document.hidden) pull(); },120000);
+/* हर 20 सेकंड में सिर्फ़ संस्करण पूछें; बदला हो तभी पूरा डेटा लाएँ */
+var lastVer=null, polling=false;
+async function poll(){
+  if(polling||document.hidden||!navigator.onLine||!localStorage.getItem('dkPubKey')) return;
+  polling=true;
+  try{
+    var j=await server({mrVer:1});
+    if(j.ver===undefined){ if(Date.now()-lastSync>120000) await pull(); }
+    else if(j.ver!==lastVer||Object.keys(store).some(function(k){ return store[k].pending; })) await pull();
+    else lastSync=Date.now();
+  }catch(e){}
+  polling=false;
+}
+setInterval(poll,20000);
+document.addEventListener('visibilitychange',poll); window.addEventListener('online',poll); window.addEventListener('focus',poll);
 function openBox(){
   document.querySelectorAll('.pg.on').forEach(function(p){ p.classList.remove('on'); });
   document.querySelectorAll('button[data-pg].on').forEach(function(b){ b.classList.remove('on'); });
@@ -25737,7 +25755,7 @@ async function changeDate(){
   var from=$('mrD').value; if(!store[from]) return;
   var to=isoIn(prompt(dmy(from)+' की सही तारीख़ लिखें (DD-MM-YYYY)')||''); if(!to||to===from) return;
   if(store[to]&&!confirm(dmy(to)+' की रिपोर्ट पहले से है। उसे बदल दें?')) return;
-  var d=Object.assign({},store[from],{date:to}); delete d.pending;
+  var d=Object.assign({},store[from],{date:to,force:1}); delete d.pending;
   try{ await server({mrSave:d}); var j=await server({mrDelete:from}); if(!j.deleted) throw 0; }catch(e){ alert('सर्वर पर तारीख़ नहीं बदली। इंटरनेट/कुंजी जाँचकर दोबारा करें।'); return; }
   store[to]=d; delete store[from]; keep(); show(to);
 }
@@ -25821,6 +25839,8 @@ var B='(?:^|[^\\u0900-\\u097F])', Z='(?![\\u0900-\\u097F])';
 var TWO=/मोटर\s*-?\s*सा[इई]कि?ल|बा[इई]क|स्कूटी|स्कूटर|मोपेड|दुपहिया|बुलेट/;
 var FOUR=new RegExp(B+'(कार|जीप|बोलेरो|पिक\\s*-?\\s*अप|ट्रक|ट्रे?ै?क्टर|डम्पर|डंपर|कैम्पर|केम्पर|स्कार्पियो|स्कॉर्पियो|चौपहिया|गाड़ी|गाडी)'+Z);
 var ANIM=[['भैंस','(?:भै|भें|भे)ं?स|पाड(?!ोस)|पाडा|पाडी'],['गाय / गौवंश','गाय(?!ब)|गौ\\s*वंश|गो\\s*वंश|बछ[ड़]|बछड|बैल|सांड|साण्ड'],['बकरी','बकर|बकरि'],['भेड़','भेड़|भेड(?!\\s*[ \\-]?चाल)'],['ऊँट','ऊ[ंँ]?टनी|ऊ[ंँ]?ट|उ[ंँ]ट(?=[\\s,ोन]|$)|टोडि'],['घोड़ा','घोड़|घोड'],['अन्य पशु / मवेशी','मवेशी|पशु(?!\\s*चिकित्सा)']].map(function(a){ return [a[0],new RegExp(B+'(?:'+a[1]+')[\\u093E-\\u094D\\u0902\\u0901यों]{0,4}'+Z)]; });
+function isGau(sec){ return /गो\s*वंश|गौ\s*वंश|गोजातीय|BOVINE/i.test(sec||''); }
+function theftSec(sec){ return String(sec||'').split(/\n|; /).some(function(l){ var p=l.split(' - '), a=p.slice(1).join(' - '); var re=/भा\.द|IPC/i.test(a)?/^(379|380)(\(|$)/:/बी\.एन\.एस\.(?!एस)|BNS(?!S)/i.test(a)?/^(303|305)(\(|$)/:null; return re&&p[0].replace('धारा ','').split(/,\s*/).some(function(n){ return re.test(n.trim()); }); }); }
 function special(text,sec,extra){
   var t=String(text||''), out=[];
   var mining=/खान[^\n]{0,20}खनिज|खनिज|MMDR|MINES/i.test(sec||'')||/खनन|बजरी|खनिज|रॉयल्टी|रोयल्टी/.test(t+' '+(extra||''));
@@ -25845,7 +25865,12 @@ function special(text,sec,extra){
       found.forEach(function(a){ out.push(['पशु चोरी',a[0]]); });
     }
   }
-  if(!mining&&/गो\s*वंश|गौ\s*वंश|गोजातीय|BOVINE/i.test(sec||'')&&!out.some(function(o){ return o[0]==='पशु चोरी'; })) out.push(['पशु चोरी','गौवंश (अधिनियम, जाँचें)']);
+  if(isGau(sec)){
+    if(!theftSec(sec)) out=out.filter(function(o){ return o[0]!=='पशु चोरी'; });
+    else if(!mining&&!out.some(function(o){ return o[0]==='पशु चोरी'; })) out.push(['पशु चोरी','गाय / गौवंश']);
+  }
+  /* एक प्रकरण एक श्रेणी में एक ही बार; कई पशु एक साथ */
+  var one={}; out=out.filter(function(o){ if(!one[o[0]]){ one[o[0]]=o; return true; } if(o[1]&&one[o[0]][1].indexOf(o[1])<0) one[o[0]][1]+=', '+o[1]; return false; });
   if(/विदेश|वीज़?ा|वीज़ा|वर्क\s*परमिट|इमिग्रेशन|खाड़ी|दुबई|कुवैत|सऊदी|साउदी|ओमान|कतर|बहरीन|इराक|मलेशिया|सिंगापुर|थाईलैंड|कम्बोडिया|कंबोडिया|कनाडा|अमेरिका|यूरोप|इटली|रूस|लंदन/.test(t)&&(/ठग|धोखा|धोखे|झांसा|झाँसा|हड़प|हडप|रुपये|रूपये|रुपए|रकम|राशि|पैसे|लाख/.test(t)||/\b(318|420)\b/.test(sec||''))) out.push(['विदेश भेजने / वीज़ा के नाम पर ठगी','']);
   return out;
 }
@@ -25865,11 +25890,24 @@ VIEWS.vishesh=function(r){
   var sum=psl.map(function(p){ return [p].concat(cats.map(function(c){ return n(p,c); })); });
   sum.push(['कुल योग'].concat(cats.map(function(c){ return n('',c); })));
   var res=cats.map(function(c){ return [c,n('',c),n('',c,/चार्जशीट/),n('',c,/एफआर/),n('',c,/लंबित|173/)]; });
-  var an={}; list.forEach(function(x){ if(x.cat==='पशु चोरी') an[x.item]=(an[x.item]||0)+1; });
+  var an={}; list.forEach(function(x){ if(x.cat==='पशु चोरी') String(x.item).split(', ').forEach(function(k){ an[k]=(an[k]||0)+1; }); });
   list.sort(function(a,b){ return a.cat.localeCompare(b.cat,'hi')||b.iso.localeCompare(a.iso); });
   return sec3('थाना-वार विश्लेषण तालिका',['थाना'].concat(cats),sum)+sec3('नतीजा-वार',['श्रेणी','दर्ज','चार्जशीट','एफआर','लंबित'],res)+bars('पशु चोरी: पशु-वार',an)+
     cats.map(function(c){ return sec3(c+' : प्रकरण सूची',['विशेष श्रेणी','वाहन / पशु','थाना','FIR सं./वर्ष','दिनांक','धारा','अपराध श्रेणी','उपश्रेणी','अनुसंधान अधिकारी','नतीजा / स्थिति','परिवादी','घटना स्थल व समय','संक्षिप्त विवरण'],list.filter(function(x){ return x.cat===c; }).map(function(x){ return x.row; })); }).join('');
 };
+VIEWS.gau=function(r){
+  var brief={};
+  Object.keys(store).sort().forEach(function(day){ var d=store[day]; d.fir.concat(d.loc||[]).forEach(function(x){ var th=psName(x[1]), no=repNo(x[2],day); brief[th+'|'+no]={x:x,day:day,th:th,no:no}; }); });
+  var list=[], done={};
+  function add(th,no,iso,sec,io,st,b){ if(!isGau(sec)&&!(b&&isGau(b.x[3]))) return; if(!inR(iso,r)) return; var x=b?b.x:[];
+    list.push({iso:iso,ps:th,th:theftSec(sec),row:[th,no,dmy(iso),sec,theftSec(sec)?'हाँ':'नहीं',x[5]||'',x[6]||'',x[7]||'',x[8]||'',io,st]}); }
+  allFirs().forEach(function(c){ var k=c.row[1]+'|'+c.row[2]; done[k]=1; add(c.row[1],c.row[2],c.iso,c.sec,c.io,c.st,brief[k]); });
+  Object.keys(brief).forEach(function(k){ if(done[k]) return; var b=brief[k]; add(b.th,b.no,prevDay(b.day),secText(b.x[3]),b.x[11]||'','CCTNS में नहीं',b); });
+  list.sort(function(a,b){ return b.iso.localeCompare(a.iso); });
+  return bars('थाना-वार',count(list,function(x){ return x.ps; }))+bars('वर्ष-वार',count(list,function(x){ return x.iso.slice(0,4); }))+bars('चोरी की धारा साथ में',count(list,function(x){ return x.th?'हाँ':'नहीं'; }))+
+    sec3('राजस्थान गौवंश अधिनियम के सम्पूर्ण प्रकरण',['थाना','FIR सं./वर्ष','दिनांक','धारा','चोरी की धारा','परिवादी','घटना स्थल व समय','आरोपी','संक्षिप्त विवरण','अनुसंधान अधिकारी','नतीजा / स्थिति'],list.map(function(x){ return x.row; }));
+};
+(function(){ var b=document.createElement('button'); b.textContent='🐄 गौवंश अधिनियम'; b.setAttribute('data-v','gau'); $('va').closest('div').appendChild(b); })();
 (function(){ var b=document.createElement('button'); b.textContent='🚘 वाहन / पशु चोरी / वीज़ा ठगी'; b.setAttribute('data-v','vishesh'); $('va').closest('div').appendChild(b); })();
 /* ===== पुलिस कर्मी पर हमला / राजकार्य में बाधा ===== */
 var RANK='(महिला\\s*कानि(?:स्टेबल|०|\\.)?|है(?:ड|ड़)?\\s*(?:कानि(?:स्टेबल|०|\\.)?|कांस्टेबल)|मुख्य\\s*आरक्षी|कानि(?:स्टेबल|०|\\.)?|कांस्टेबल|सहायक\\s*उप\\s*निरीक्षक|स\\.?\\s*उ\\.?\\s*नि\\.?|सउनि|एएसआई|उप\\s*निरीक्षक|उ\\.\\s*नि\\.|उनि|एसआई|पुलिस\\s*निरीक्षक|थानाधिकारी|थानाधिकारि|एसएचओ|वृत्?ताधिकारी|उप\\s*अधीक्षक)';
@@ -25906,9 +25944,14 @@ VIEWS.police=function(r){
 (function(){ var b=document.createElement('button'); b.textContent='👮 पुलिस पर हमला / राजकार्य बाधा'; b.setAttribute('data-v','police'); $('va').closest('div').appendChild(b); })();
 /* ===== खनन प्रकरण: किसके द्वारा दर्ज ===== */
 var MINEDES=/((?:वरिष्ठ\s*|सहायक\s*)?खनि(?:ज)?\.?\s*(?:अभियंता|अभियन्ता|कार्यदेशक|रक्षक|निरीक्षक)|(?:सहायक\s*)?अभियन्?ं?ता\s*,?\s*खान|फोरमे?ै?न|सर्वेयर|भू[\s\-]*वैज्ञानिक|भू[\s\-]*विज्ञान|खनिज?\s*विभाग|खान\s*(?:एवं\s*)?(?:भू[^,]{0,10})?विभाग|माइनिंग|माईनिंग)/;
+var MINEDEPT=/((?:खनिज|खनि\.?|खनन|खान\s*एवं|माइनिंग|माईनिंग)[^,।]{0,25}?(?:कार्य\s*)?(?:निदेशक|देशक|अभिय[ंन]्?ता|रक्षक|निरीक्षक|अधिकारी|विभाग|कार्यालय|फोरमे?ै?न|सर्वेयर))/;
+var FORESTD=/(सहायक\s*वनपाल|वनपाल|वन\s*रक्षक|क्षेत्रीय\s*वन\s*अधिकारी|रेंजर|वन\s*विभाग)/;
+var REVD=/(हल्का\s*पटवारी|पटवारी|गिरदावर|नायब\s*तहसीलदार|तहसीलदार|भू[\s\-]*अभिलेख\s*निरीक्षक|उप\s*खण्?ं?ड\s*अधिकारी|राजस्व\s*(?:विभाग|निरीक्षक|अधिकारी))/;
 var PRANK=/(?:^|[^\u0900-\u097FA-Za-z])(सउनी|है0\s*का(?:नि)?0?|हे\.?\s*का(?:नि)?\.?|पु\.?\s*नि\.|नि\.?\s*पु\.|एचसी|उ0नि0|स0उ0नि0|कानि0|ASI|SHO|SI|HC|CI|Inspector|Constable)(?![\u0900-\u097FA-Za-z])/i;
 function mineBy(comp,brief){
-  var t=String(comp||''), b=String(brief||''), m=t.match(MINEDES); if(m) return {by:'माइनिंग विभाग',rank:m[1]};
+  var t=String(comp||''), b=String(brief||''), m=t.match(MINEDES)||t.match(MINEDEPT); if(m) return {by:'माइनिंग विभाग',rank:m[1]};
+  m=t.match(FORESTD); if(m) return {by:'वन विभाग',rank:m[1]};
+  m=t.match(REVD); if(m) return {by:'राजस्व विभाग',rank:m[1]};
   RANKRE.lastIndex=0; var r=RANKRE.exec(t)||PRANK.exec(t); if(r) return {by:'पुलिस',rank:r[1]};
   m=b.match(MINEDES); if(m&&/रिपोर्ट|पेश|प्रार्थना|इस्तगासा|जप्त|पकड़/.test(b)) return {by:'माइनिंग विभाग',rank:m[1]};
   if(/मय\s*(?:पुलिस\s*)?जा[प्फ]्?ता|दौराने?\s*(?:गश्त|नाकाबंदी|नाकाबन्दी)|दौरान\s*(?:गश्त|नाकाबंदी)|पुलिस\s*(?:द्वारा|पार्टी|टीम|जाप्ता)/.test(b)) return {by:'पुलिस',rank:(RANKRE.lastIndex=0,(RANKRE.exec(b)||[])[1]||'')};
@@ -25940,7 +25983,7 @@ VIEWS.mine=function(r){
   allFirs().forEach(function(c){ var k=c.row[1]+'|'+c.row[2]; done[k]=1; add(c.row[1],c.row[2],c.iso,c.sec,(c.subs||[]).join(' '),c.io,c.st,brief[k]); });
   Object.keys(brief).forEach(function(k){ if(done[k]) return; var b=brief[k]; add(b.th,b.no,prevDay(b.day),secText(b.x[3]),'',b.x[11]||'','CCTNS में नहीं',b); });
   list.sort(function(a,b){ return b.iso.localeCompare(a.iso); });
-  var bys=['पुलिस','माइनिंग विभाग','अन्य','विवरण उपलब्ध नहीं'], head=['दर्जकर्ता','रैंक / पद','खनन / परिवहन','खनिज पदार्थ','थाना','FIR सं./वर्ष','दिनांक','धारा','परिवादी','घटना स्थल व समय','आरोपी','माल / वाहन','संक्षिप्त विवरण','अनुसंधान अधिकारी','नतीजा / स्थिति'];
+  var bys=['पुलिस','माइनिंग विभाग','राजस्व विभाग','वन विभाग','अन्य','विवरण उपलब्ध नहीं'], head=['दर्जकर्ता','रैंक / पद','खनन / परिवहन','खनिज पदार्थ','थाना','FIR सं./वर्ष','दिनांक','धारा','परिवादी','घटना स्थल व समय','आरोपी','माल / वाहन','संक्षिप्त विवरण','अनुसंधान अधिकारी','नतीजा / स्थिति'];
   var psl=Array.from(new Set(list.map(function(x){ return x.ps; }))).sort();
   var sum=psl.concat(['कुल योग']).map(function(p){ var a=list.filter(function(x){ return p==='कुल योग'||x.ps===p; }); return [p].concat(bys.map(function(b){ return a.filter(function(x){ return x.by===b; }).length; }),[a.length]); });
   return bars('खनन / परिवहन',count(list,function(x){ return x.row[2]; }))+sec3('खनन प्रकरण: थाना-वार',['थाना'].concat(bys,['योग']),sum)+bys.map(function(b){ var a=list.filter(function(x){ return x.by===b; }); return sec3((b==='विवरण उपलब्ध नहीं'?'रिपोर्ट विवरण उपलब्ध नहीं':b+' द्वारा दर्ज'),head,a.map(function(x){ return x.row; })); }).join('')+
@@ -26011,7 +26054,7 @@ function canon(d){
   }); });
   return changed;
 }
-setTimeout(function(){ var n=0; Object.keys(store).forEach(function(k){ if(canon(store[k])){ store[k].pending=1; n++; } }); if(n) keep(); },1500);
+setTimeout(function(){ var n=0; Object.keys(store).forEach(function(k){ if(canon(store[k])) n++; }); if(n) keep(); },1500);
 /* ===== गलत FIR संख्या का CCTNS से सुधार ===== */
 var BYD=null;
 function byDay(){
@@ -26044,11 +26087,11 @@ function fixNos(d,day){
   return changed;
 }
 function fixAllNos(){
-  if(!getFirDB().size) return;
-  var n=0; Object.keys(store).forEach(function(k){ var c=fixNos(store[k],k); if(c){ store[k].pending=1; n+=c; } });
+  if(!getFirDB().size||!cctnsReady()) return;
+  var n=0; Object.keys(store).forEach(function(k){ n+=fixNos(store[k],k); });
   if(n){ keep(); if(window.dkToast) dkToast('✅ '+n+' FIR संख्या CCTNS के अनुसार सुधारी गई।','#146c2e',6000); }
 }
-setTimeout(fixAllNos,9000);
+setInterval(function(){ if(!document.hidden) fixAllNos(); },20000);
 function okLabel(r){ var m=String(r[2]).split(' | मूल: '); return m[1]?'✅ मिला (सुधारा, मूल: '+m[1].slice(0,25)+')':'✅ मिला'; }
 VIEWS.nocc=function(r){
   var rows=[];
@@ -26059,7 +26102,7 @@ VIEWS.nocc=function(r){
 };
 (function(){
   var b=document.createElement('button'); b.textContent='❌ रिपोर्ट में है, CCTNS में नहीं'; b.setAttribute('data-v','nocc'); $('va').closest('div').appendChild(b);
-  var v=document.createElement('small'); v.textContent='संस्करण 200'; v.style.color='#777'; $('va').closest('div').appendChild(v);
+  var v=document.createElement('small'); v.textContent='संस्करण 203'; v.style.color='#777'; $('va').closest('div').appendChild(v);
 })();
 /* ===== यूनिवर्सल सर्च से रिपोर्ट विवरण सहित डाउनलोड ===== */
 var MRH=['रिपोर्ट: परिवादी','रिपोर्ट: घटना स्थल व समय','रिपोर्ट: आरोपी','रिपोर्ट: संक्षिप्त विवरण','रिपोर्ट: माल मशरूका','रिपोर्ट: गिरफ्तार व्यक्ति','रिपोर्ट: गिरफ्तारी दिनांक'];
@@ -26129,13 +26172,54 @@ $('mrOut').addEventListener('click',function(e){
   if(e.target.id==='edAdd'){ var tr=$('edT').tBodies[0].insertRow(), n=SECS[ED][1].length; tr.setAttribute('data-i','-1'); for(var j=0;j<n;j++) tr.insertCell().contentEditable='true'; tr.insertCell().innerHTML='<input type="checkbox">'; }
 });
 $('mrOut').addEventListener('change',function(e){ if(e.target.id==='edS'){ ED=e.target.value; view('edit'); } });
-VIEWS.all=function(r){ var lim=LIMIT; return ['ana','marg','arr','dharna','mpr','miss','nocc','vishesh','police','mine','sthal','pend'].map(function(k){ LIMIT=lim; try{ return VIEWS[k](r); }catch(e){ return ''; } }).join(''); };
+VIEWS.all=function(r){ var lim=LIMIT; return ['ana','marg','arr','dharna','mpr','miss','nocc','vishesh','gau','police','mine','sthal','pend'].map(function(k){ LIMIT=lim; try{ return VIEWS[k](r); }catch(e){ return ''; } }).join(''); };
 (function(){
   var nav=$('va').closest('div');
   [['pend','🗓️ पेंडिंग तारीख़ें'],['edit','✏️ डेटा संपादन'],['all','📚 सभी सारणी']].forEach(function(x){ var b=document.createElement('button'); b.textContent=x[1]; b.setAttribute('data-v',x[0]); nav.appendChild(b); });
   var lab=document.createElement('label'); lab.style.cssText='display:block;margin:6px 0'; lab.innerHTML='<input type="checkbox" id="mrOnly"> अपलोड में सिर्फ़ धरना व गुमशुदगी जोड़ें (बाकी डेटा न बदले)';
   nav.parentNode.insertBefore(lab,nav);
 })();
+/* पुराने संस्करण के अपने-आप लगे "बाकी" निशान एक बार हटाएँ */
+try{ if(!localStorage.getItem('dkPendClean')){ Object.keys(store).forEach(function(k){ if(store[k].synced&&store[k].pending) delete store[k].pending; }); keep(); localStorage.setItem('dkPendClean','1'); } }catch(e){}
+/* ===== डेटा की स्थिति: अधूरा डेटा न भेजा जाए ===== */
+var lastSync=0;
+function cctnsReady(){
+  if(typeof LIVE_SYNC_STATE==='undefined') return false;
+  var s=LIVE_SYNC_STATE, e=s.errors||{};
+  return (s.status==='live'||s.status==='partial')&&!Object.keys(e).some(function(k){ return /Generic|FIR Detail|SAS/.test(k); });
+}
+function problems(){
+  var p=[], pend=Object.keys(store).filter(function(k){ return store[k].pending; }).length;
+  if(!cctnsReady()) p.push(typeof LIVE_SYNC_STATE!=='undefined'&&LIVE_SYNC_STATE.status==='loading'?'CCTNS डेटा अभी लोड हो रहा है':'CCTNS डेटा ताज़ा नहीं है (पुरानी प्रति)');
+  if(!localStorage.getItem('dkPubKey')) p.push('इस डिवाइस में PUBLISH KEY नहीं, सर्वर की रिपोर्ट नहीं आएगी');
+  else if(!lastSync) p.push('सर्वर से रिपोर्ट अभी नहीं आई');
+  if(pend) p.push(pend+' रिपोर्ट सर्वर पर भेजना बाकी');
+  return p;
+}
+function stampCode(){
+  var t=getFirDB().size+'|'+Object.keys(store).sort().map(function(k){ var d=store[k]; return k+':'+d.fir.length+','+(d.loc||[]).length+','+d.marg.length+','+d.arr.length+','+(d.dharna||[]).length+','+(d.mpr||[]).length; }).join(';'), h=5381;
+  for(var i=0;i<t.length;i++) h=((h*33)^t.charCodeAt(i))>>>0;
+  return h.toString(36).toUpperCase();
+}
+window.mrStamp=function(){ var p=problems(); return '<p style="font-size:11px;text-align:right;color:'+(p.length?'#b00020':'#146c2e')+'">डेटा स्थिति: '+(p.length?'अधूरा ('+E(p.join('; '))+')':'पूर्ण')+' · पहचान कोड '+stampCode()+' · '+new Date().toLocaleString('en-GB')+'</p>'; };
+(function(){
+  var bar=document.createElement('div'); bar.style.cssText='border-radius:8px;padding:8px 10px;margin:8px 0;font-size:13px;display:flex;flex-wrap:wrap;gap:8px;align-items:center';
+  var txt=document.createElement('span'), btn=document.createElement('button'); btn.type='button'; btn.textContent='🔄 अभी ताज़ा करें';
+  bar.appendChild(txt); bar.appendChild(btn); box.insertBefore(bar,box.firstChild);
+  function paint(){
+    if(!$('morning')||!$('morning').classList.contains('on')) return;
+    var p=problems(); bar.style.background=p.length?'#fde2e2':'#e3f5e6'; bar.style.color=p.length?'#8b0000':'#146c2e';
+    txt.textContent=(p.length?'🔴 डेटा अधूरा: '+p.join(' · '):'🟢 डेटा पूर्ण और ताज़ा')+' | CCTNS '+getFirDB().size+' प्रकरण · रिपोर्ट '+Object.keys(store).length+' · कोड '+stampCode()+(lastSync?' · सिंक '+new Date(lastSync).toLocaleTimeString('en-GB'):'');
+  }
+  setInterval(paint,3000); setTimeout(paint,100);
+  btn.onclick=async function(){ btn.disabled=true; txt.textContent='⏳ ताज़ा हो रहा है…'; try{ if(typeof loadLiveData==='function') await loadLiveData(); await pull(); }catch(e){} btn.disabled=false; fixAllNos(); show($('mrD').value); paint(); };
+  /* अधूरे डेटा पर डाउनलोड से पहले पूछें */
+  box.addEventListener('click',function(e){
+    if(!/^(pdf|doc|xls)$/.test(e.target.getAttribute('data-x')||'')) return;
+    var p=problems(); if(p.length&&!confirm('⚠️ डेटा अधूरा है:\n• '+p.join('\n• ')+'\n\nअधिकारियों को भेजने से पहले "अभी ताज़ा करें" दबाएँ।\nफिर भी डाउनलोड करें?')){ e.stopPropagation(); e.preventDefault(); }
+  },true);
+})();
+setTimeout(function(){ pull(); },4000);
 /* खाली समय में टुकड़ों में डेटा तैयार, ताकि बटन दबते ही खुले */
 var warmIx=null;
 function warm(){
@@ -26167,12 +26251,13 @@ $('mrF').onchange=async function(){
       var d=await readOne(f);
       if(!d.date||!(d.fir.length+d.marg.length+d.arr.length)) throw 0;
       canon(d);
+      d.force=1;
       if($('mrOnly')&&$('mrOnly').checked){
         var sg=suggestDate(d), key=store[d.date]?d.date:store[sg.date]?sg.date:'';
         if(!key){ bad.push(f.name+' (इस तारीख़ की रिपोर्ट पहले से अपलोड नहीं है)'); continue; }
         d=Object.assign({},store[key],{dharna:d.dharna,mpr:d.mpr});
       } else if(!confirmDate(d,f.name)) continue;
-      try{ fixNos(d,d.date); }catch(e){}
+      try{ if(cctnsReady()) fixNos(d,d.date); }catch(e){}
       store[d.date]=d; keep(); last=d.date;
       done.push(d.date+': प्रकरण '+d.fir.length+', मर्ग '+d.marg.length+', गिरफ्तारी '+d.arr.length);
       try{ await server({mrSave:d}); d.synced=1; keep(); }catch(e){ d.pending=1; keep(); local.push(d.date); }
@@ -26244,7 +26329,7 @@ $('mrSync').onclick=async function(){ try{ Object.assign(store,(await server({mr
   function title(){ head.innerHTML='<div style="font-size:19px;font-weight:bold;color:#8B1A1A">कार्यालय पुलिस अधीक्षक, डीडवाना-कुचामन</div><div style="font-size:15px;color:#1F2D4D">🌅 मॉर्निंग रिपोर्ट '+date()+'</div>'; }
   new MutationObserver(title).observe(out,{childList:true}); title();
   function body(){ var c=out.cloneNode(true); c.querySelectorAll('input,select,button,label').forEach(function(n){ n.remove(); }); c.querySelectorAll('td').forEach(function(t){ t.innerHTML=t.innerHTML.replace(/\n/g,'<br>'); }); return '<div class="mro">'+c.innerHTML+'</div>'; }
-  function page(){ return '<!DOCTYPE html><html><head><meta charset="utf-8"><title>Morning_Report_'+date()+'</title><style>@page Section1{size:842pt 595pt;mso-page-orientation:landscape;margin:28pt}div.Section1{page:Section1}@page{size:A4 landscape;margin:8mm}*{-webkit-print-color-adjust:exact;print-color-adjust:exact}body{font-family:Mangal,"Noto Sans Devanagari",sans-serif;color:#111;background:#fff}'+CSS+'.mro table{width:100%;font-size:8px}.mro th,.mro td{padding:2px 3px;overflow-wrap:anywhere}thead{display:table-header-group}tr{break-inside:avoid}</style></head><body><div class="Section1">'+head.innerHTML+body()+'</div></body></html>'; }
+  function page(){ return '<!DOCTYPE html><html><head><meta charset="utf-8"><title>Morning_Report_'+date()+'</title><style>@page Section1{size:842pt 595pt;mso-page-orientation:landscape;margin:28pt}div.Section1{page:Section1}@page{size:A4 landscape;margin:8mm}*{-webkit-print-color-adjust:exact;print-color-adjust:exact}body{font-family:Mangal,"Noto Sans Devanagari",sans-serif;color:#111;background:#fff}'+CSS+'.mro table{width:100%;font-size:8px}.mro th,.mro td{padding:2px 3px;overflow-wrap:anywhere}thead{display:table-header-group}tr{break-inside:avoid}</style></head><body><div class="Section1">'+head.innerHTML+(window.mrStamp?window.mrStamp():'')+body()+'</div></body></html>'; }
   function save(blob,name){ var a=document.createElement('a'); a.href=URL.createObjectURL(blob); a.download=name; a.click(); }
   async function xlsx(){
     if(!window.XLSX) await new Promise(function(r,j){ var s=document.createElement('script'); s.src='https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js'; s.onload=r; s.onerror=j; document.head.appendChild(s); });
