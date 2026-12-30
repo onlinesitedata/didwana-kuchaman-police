@@ -17225,7 +17225,22 @@ function renderWantedMonthlyPivot(){
   const colSel = document.getElementById('wrMonthlyPivotCol');
   if(!rowSel || !colSel) return;
   const rowKey = rowSel.value, colKey = colSel.value;
-  const p = buildWantedPivot(records, rowKey, colKey);
+  /* माह अलग-अलग "स्थिति-चित्र" हैं: एक ही व्यक्ति हर माह पेंडिंग में आता है, इसलिए महीनों को न जोड़ें */
+  const isDisp = r=>/निस्तारण/.test(r.status), isPend = r=>/^पेंडिंग/.test(r.status);
+  const latest = WANTED_SNAPSHOTS[WANTED_SNAPSHOTS.length-1].label;
+  const hasMonth = rowKey==='monthLabel'||colKey==='monthLabel', hasStatus = rowKey==='status'||colKey==='status';
+  let use = records;
+  if(!hasStatus) use = records.filter(r=>!isDisp(r) && (hasMonth || r.monthLabel===latest));
+  else if(!hasMonth) use = records.filter(r=>!isPend(r) || r.monthLabel===latest);
+  const p = buildWantedPivot(use, rowKey, colKey);
+  /* कुल = शेष (निस्तारित छोड़कर); कई माह हों तो केवल ताज़ा माह का */
+  const bal = list=>{ const one = new Set(list.map(r=>r.monthLabel)).size===1; return list.filter(r=>!isDisp(r) && (one || r.monthLabel===latest)).length; };
+  const cellsOf = (row,col)=>[].concat(...p.rowSet.filter(a=>row===null||a===row).map(a=>[].concat(...p.colSet.filter(b=>col===null||b===col).map(b=>p.cellRecords[a+'|||'+b]||[]))));
+  const colTotal = cv=>{ const list = cellsOf(null,cv); if(colKey!=='status') return bal(list); return /^पेंडिंग/.test(cv) ? list.filter(r=>r.monthLabel===latest).length : list.length; };
+  const rowTotal = rv=>{ const list = cellsOf(rv,null); if(rowKey!=='status') return bal(list); return /^पेंडिंग/.test(rv) ? list.filter(r=>r.monthLabel===latest).length : list.length; };
+  p.rowSet.forEach(rv=>{ p.rowTotals[rv]=rowTotal(rv); });
+  p.colSet.forEach(cv=>{ p.colTotals[cv]=colTotal(cv); });
+  p.grand = bal(cellsOf(null,null));
   // महीना व स्थिति — गिनती के हिसाब से नहीं, तार्किक क्रम (कालक्रम/शुरुआती→नया→पेंडिंग→निस्तारण) में दिखाएं
   const monthOrder = {}; WANTED_SNAPSHOTS.forEach((s,i)=>{ monthOrder[s.label]=i; });
   const statusOrder = {'शुरुआती पेंडिंग':0,'नया (इस माह जुड़ा)':1,'पेंडिंग (पूर्व से चली आ रही)':2,'निस्तारण (इस माह हटा/गिरफ्तार)':3};
@@ -17236,7 +17251,7 @@ function renderWantedMonthlyPivot(){
   wrMonthlyPivotData = p;
   let h = '<div style="overflow-x:auto;"><table class="data-tbl univ-pivot-tbl"><thead><tr><th class="upv-rowlabel">'+(WANTED_MONTHLY_PIVOT_DIMS.find(d=>d.key===rowKey)?.label||'पंक्ति')+'</th>';
   p.colSet.forEach(c=>{ h+='<th>'+escHtml(c)+'</th>'; });
-  h += '<th class="upv-total">कुल</th></tr></thead><tbody>';
+  h += '<th class="upv-total">शेष (निस्तारण छोड़कर)</th></tr></thead><tbody>';
   p.rowSet.forEach(rv=>{
     h += '<tr><td class="upv-rowlabel">'+escHtml(rv)+'</td>';
     p.colSet.forEach(cv=>{
@@ -17254,7 +17269,7 @@ function renderWantedMonthlyPivot(){
   h += '<tr><td class="upv-total upv-rowlabel">कुल</td>';
   p.colSet.forEach(cv=>{ h += '<td class="upv-total">'+(p.colTotals[cv]||0)+'</td>'; });
   h += '<td class="upv-total">'+p.grand+'</td></tr>';
-  h += '</tbody></table></div>';
+  h += '</tbody></table></div><p style="font-size:12px;color:#555">"शेष" में निस्तारित व्यक्ति नहीं गिने जाते। नीचे की पंक्ति में पेंडिंग और शेष ताज़ा माह ('+escHtml(latest)+') के हैं; नया और निस्तारण सभी माह का योग है।</p>';
   box.innerHTML = h;
 }
 function openWantedMonthlyPivotDrill(rv, cv){
@@ -26102,7 +26117,7 @@ VIEWS.nocc=function(r){
 };
 (function(){
   var b=document.createElement('button'); b.textContent='❌ रिपोर्ट में है, CCTNS में नहीं'; b.setAttribute('data-v','nocc'); $('va').closest('div').appendChild(b);
-  var v=document.createElement('small'); v.textContent='संस्करण 203'; v.style.color='#777'; $('va').closest('div').appendChild(v);
+  var v=document.createElement('small'); v.textContent='संस्करण 204'; v.style.color='#777'; $('va').closest('div').appendChild(v);
 })();
 /* ===== यूनिवर्सल सर्च से रिपोर्ट विवरण सहित डाउनलोड ===== */
 var MRH=['रिपोर्ट: परिवादी','रिपोर्ट: घटना स्थल व समय','रिपोर्ट: आरोपी','रिपोर्ट: संक्षिप्त विवरण','रिपोर्ट: माल मशरूका','रिपोर्ट: गिरफ्तार व्यक्ति','रिपोर्ट: गिरफ्तारी दिनांक'];
