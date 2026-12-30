@@ -25532,19 +25532,23 @@ async function pull(){
   }catch(e){}
 }
 /* हर 20 सेकंड में सिर्फ़ संस्करण पूछें; बदला हो तभी पूरा डेटा लाएँ */
-var lastVer=null, polling=false;
+var lastVer=null, polling=false, noVer=false, lastRetry=0;
 async function poll(){
   if(polling||document.hidden||!navigator.onLine||!localStorage.getItem('dkPubKey')) return;
   polling=true;
   try{
-    var j=await server({mrVer:1});
-    if(j.ver===undefined){ if(Date.now()-lastSync>120000) await pull(); }
-    else if(j.ver!==lastVer||Object.keys(store).some(function(k){ return store[k].pending; })) await pull();
-    else lastSync=Date.now();
+    var pend=Object.keys(store).some(function(k){ return store[k].pending; })&&Date.now()-lastRetry>300000;
+    if(noVer){ if(pend||Date.now()-lastSync>600000){ lastRetry=Date.now(); await pull(); } }
+    else {
+      var j=await server({mrVer:1});
+      if(j.ver===undefined) noVer=true;            /* पुरानी स्क्रिप्ट: बार-बार न पूछें */
+      else if(j.ver!==lastVer||pend){ lastRetry=Date.now(); await pull(); }
+      else lastSync=Date.now();
+    }
   }catch(e){}
   polling=false;
 }
-setInterval(poll,20000);
+setInterval(poll,60000);
 document.addEventListener('visibilitychange',poll); window.addEventListener('online',poll); window.addEventListener('focus',poll);
 function openBox(){
   document.querySelectorAll('.pg.on').forEach(function(p){ p.classList.remove('on'); });
@@ -26117,7 +26121,7 @@ VIEWS.nocc=function(r){
 };
 (function(){
   var b=document.createElement('button'); b.textContent='❌ रिपोर्ट में है, CCTNS में नहीं'; b.setAttribute('data-v','nocc'); $('va').closest('div').appendChild(b);
-  var v=document.createElement('small'); v.textContent='संस्करण 204'; v.style.color='#777'; $('va').closest('div').appendChild(v);
+  var v=document.createElement('small'); v.textContent='संस्करण 205'; v.style.color='#777'; $('va').closest('div').appendChild(v);
 })();
 /* ===== यूनिवर्सल सर्च से रिपोर्ट विवरण सहित डाउनलोड ===== */
 var MRH=['रिपोर्ट: परिवादी','रिपोर्ट: घटना स्थल व समय','रिपोर्ट: आरोपी','रिपोर्ट: संक्षिप्त विवरण','रिपोर्ट: माल मशरूका','रिपोर्ट: गिरफ्तार व्यक्ति','रिपोर्ट: गिरफ्तारी दिनांक'];
