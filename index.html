@@ -16580,7 +16580,34 @@ let wantedRegLoaded=false;
 let WANTED_DATA = [];
 // ---------- माहवार स्नैपशॉट (नए/निस्तारण/पेंडिंग विश्लेषण हेतु) ----------
 let WANTED_SNAPSHOTS = []; // [{month:'2026-02', label:'फरवरी 2026', data:[...]}], कालक्रमानुसार (ascending)
-function wrSnapshotKey(r){ return (r.s||'')+'|'+(r.fir||'')+'|'+(r.n||'').trim().toLowerCase().slice(0,40); }
+/* निस्तारण/नया तय करने की पहचान: केवल नाम+पिता+जाति, FIR/धारा व थाना (जहां वांछित)।
+ * उम्र, पता, SHO/मोबाइल, ईनाम, स्पेस/विराम-चिह्न आदि बदलने से निस्तारण नहीं माना जाता। */
+function wrText(v){
+  return String(v||'').normalize('NFD').toLowerCase()
+    .replace(/[\u200b-\u200d\u093c]/g,'')
+    .replace(/[०-९]/g,d=>'०१२३४५६७८९'.indexOf(d));
+}
+function wrIdPerson(v){
+  let t=wrText(v).replace(/\s+/g,' ').trim();
+  const cm=t.match(/जाति[\s:\-]*([^\s,\/;()]+)/);
+  t=t.replace(/(उम्र|आयु|age)[\s:\-]*\d+\s*(साल|वर्ष|वष|years?|yrs?)?/g,' ');
+  const cut=t.search(/निवासी|साकिन|पता|r\/o|(^|[\s,])(नि|सा)\.|(^|[\s,])हाल[\s,]|उम्र|आयु/);
+  if(cut>0) t=t.slice(0,cut);
+  else { const p=t.split(/(?<![sdw])\/(?!o)|,/); if(p.length>3) t=p.slice(0,3).join(' '); }
+  t=t.replace(/s\/o|d\/o|w\/o/g,' ');
+  const skip=/^(श्रि|श्री|स्व|स्वर्गिय|पुत्र|पुत्रि|पुत्री|पत्नि|पत्नी|पु|जाति|जाती)$/;
+  let words=t.split(/[\s,.\-:;\/()|]+/).filter(w=>w&&!skip.test(w));
+  const caste=cm?cm[1].replace(/[.\-:]/g,''):'';
+  if(caste && words.indexOf(caste)<0) words.push(caste);
+  return words.join('').replace(/[\u0901\u0902\u094d]/g,'').replace(/\u0940/g,'\u093f').replace(/\u0942/g,'\u0941');
+}
+function wrIdFir(v){
+  const t=wrText(v).replace(/\d{1,2}[.\-\/]\d{1,2}[.\-\/]\d{2,4}/g,' ')
+    .replace(/(\d+\s*\/\s*)(\d{2})(?!\d)/,(m,a,y)=>a+'20'+y);
+  const nums=(t.match(/\d+/g)||[]).map(Number);
+  return nums.length ? [...new Set(nums)].sort((a,b)=>a-b).join(',') : t.replace(/[^a-z\u0900-\u097f]/g,'');
+}
+function wrSnapshotKey(r){ return (wrPsEn(r.s)||wrK(r.s))+'|'+wrIdFir(r.fir)+'|'+wrIdPerson(r.n); }
 function wrLoadSnapshotsFromStorage(){
   try{ const raw = localStorage.getItem('wr_snapshots_v1'); if(raw) WANTED_SNAPSHOTS = JSON.parse(raw)||[]; }catch(e){ WANTED_SNAPSHOTS = []; }
 }
