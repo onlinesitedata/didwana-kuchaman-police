@@ -26498,5 +26498,55 @@ $('mrSync').onclick=async function(){ try{ Object.assign(store,(await server({mr
 .mkf .mk-grid>*{display:flex;flex-direction:column;justify-content:space-between;gap:6px;min-width:0}
 .mkf input{width:100%;box-sizing:border-box;min-height:44px;font-size:16px}
 </style>
+<style>
+body.mk-link .topbar,body.mk-link #nav,body.mk-link [onclick*="ShareWhatsapp"],body.mk-link [onclick*="CopyShareLink"],body.mk-link [onclick*="viewMalkhanaHistory"],body.mk-link .mk-share-card{display:none!important}
+#mk-gate{position:fixed;inset:0;z-index:99990;background:#10182b;display:flex;align-items:center;justify-content:center;padding:16px}
+#mk-gate>div{background:#fff;color:#111;border-radius:14px;padding:22px;width:100%;max-width:380px}
+#mk-gate select,#mk-gate button{width:100%;padding:11px;margin-top:12px;font-size:16px}
+</style>
+<script>
+/* मालखाना शेयर-लिंक: माह तय, पहले थाना चयन, केवल उसी थाने का दृश्य */
+(function(){
+  var q=new URLSearchParams(location.search), isLink=q.get('openpg')==='malkhana';
+  var prev=new Date(); prev.setDate(1); prev.setMonth(prev.getMonth()-1);
+  var y=+q.get('y'), m=+q.get('m'), fixed=y>2000&&m>=1&&m<=12;
+  function el(id){ return document.getElementById(id); }
+  var baseUrl=window.branchShareUrl;
+  window.branchShareUrl=function(b){ var u=baseUrl(b); return b==='malkhana'&&el('mk-sh-month') ? u+'&y='+el('mk-sh-year').value+'&m='+el('mk-sh-month').value : u; };
+  var baseWa=window.branchShareWhatsapp;
+  window.branchShareWhatsapp=function(b,label){
+    if(b==='malkhana'&&el('mk-sh-month')) label+=' — माह '+MONTHS[el('mk-sh-month').value-1]+' '+el('mk-sh-year').value;
+    return baseWa(b,label);
+  };
+  function lock(thana){
+    [['mk-thana',thana],['mk-year',fixed?y:null],['mk-month',fixed?m:null]].forEach(function(x){
+      var s=el(x[0]); if(x[1]!==null){ s.value=x[1]; s.disabled=true; } });
+    mkCtxUpdate();
+  }
+  function init(){
+    if(!isLink){
+      var btn=document.querySelector('#malkhana [onclick^="branchCopyShareLink"]'); if(!btn) return;
+      btn.closest('.pcard').classList.add('mk-share-card');
+      var box=document.createElement('div'); box.style.cssText='display:flex;gap:8px;flex-wrap:wrap;margin:8px 0';
+      box.innerHTML='<b>किस माह की सूचना मंगवानी है:</b><select id="mk-sh-month"></select><select id="mk-sh-year"></select>';
+      btn.parentNode.parentNode.insertBefore(box,btn.parentNode);
+      MONTHS.forEach(function(n,i){ el('mk-sh-month').add(new Option(n,i+1)); });
+      for(var k=CY+1;k>=CY-2;k--) el('mk-sh-year').add(new Option(k,k));
+      el('mk-sh-month').value=prev.getMonth()+1; el('mk-sh-year').value=prev.getFullYear();
+      return;
+    }
+    document.body.classList.add('mk-link','thana-view');
+    var baseGo=window.go;
+    window.go=function(id){ if(id!=='malkhana'&&document.querySelector('#nav [data-pg="'+id+'"]')) id='malkhana'; return baseGo.apply(this,[id].concat([].slice.call(arguments,1))); };
+    go('malkhana');
+    var g=document.createElement('div'); g.id='mk-gate';
+    g.innerHTML='<div><h3>🗄️ मालखाना मासिक सूचना</h3>'+(fixed?'<p><b>माह: '+MONTHS[m-1]+' '+y+'</b></p>':'')+'<select id="mk-gate-th"><option value="">— अपना थाना चुनें —</option></select><button type="button" id="mk-gate-ok">आगे बढ़ें</button></div>';
+    document.body.appendChild(g);
+    THANAS.forEach(function(t){ el('mk-gate-th').add(new Option(t,t)); });
+    el('mk-gate-ok').onclick=function(){ var t=el('mk-gate-th').value; if(!t){ alert('पहले थाना चुनें'); return; } lock(t); g.remove(); };
+  }
+  if(document.readyState==='complete') init(); else window.addEventListener('load',init);
+})();
+</script>
 </body>
 </html>
