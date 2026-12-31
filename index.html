@@ -16603,7 +16603,7 @@ function wrIdPerson(v){
 }
 function wrIdFir(v){
   const t=wrText(v).replace(/\d{1,2}[.\-\/]\d{1,2}[.\-\/]\d{2,4}/g,' ')
-    .replace(/(\d+\s*\/\s*)(\d{2})(?!\d)/,(m,a,y)=>a+'20'+y);
+    .replace(/(\d+\s*\/\s*)([01]\d|2[0-6]|9\d)(?![\d\/])/,(m,a,y)=>a+(y[0]==='9'?'19':'20')+y);
   const nums=(t.match(/\d+/g)||[]).map(Number);
   return nums.length ? [...new Set(nums)].sort((a,b)=>a-b).join(',') : t.replace(/[^a-z\u0900-\u097f]/g,'');
 }
@@ -16671,24 +16671,46 @@ function wrAddSnapshot(monthKey, monthLabel, data){
 }
 /** हर सेव किए माह की तुलना ठीक पिछले माह से करके एक समेकित (history) सूची बनाता है —
  * हर रिकॉर्ड में .month/.monthLabel/.status ('नया इस माह'/'पेंडिंग (पूर्व से)'/'निस्तारण इस माह'/'शुरुआती पेंडिंग') जुड़ा होता है। */
+/** दो वर्तनियों की समानता (0 से 1) — Levenshtein दूरी पर आधारित */
+function wrSim(a,b){
+  let p=Array.from({length:b.length+1},(_,i)=>i);
+  for(let i=1;i<=a.length;i++){ const c=[i];
+    for(let j=1;j<=b.length;j++) c[j]=Math.min(p[j]+1,c[j-1]+1,p[j-1]+(a[i-1]===b[j-1]?0:1));
+    p=c; }
+  return 1-p[b.length]/Math.max(a.length,b.length,1);
+}
+/* कड़े नियम: (1) पहचान = थाना + FIR/धारा + नाम/पिता/जाति
+ * (2) थाना व FIR वही, केवल वर्तनी 85%+ मिलती हो → निस्तारण/नया नहीं, "जाँचें"
+ * (3) थाने की सूची गायब या आधी से कम → निस्तारण नहीं, पेंडिंग रखकर "जाँचें"
+ * (4) पहले के किसी माह में रही प्रविष्टि लौटे → "पुनः जुड़ा" */
 function wrBuildHistoryRecords(){
-  const out = [];
-  for(let i=0;i<WANTED_SNAPSHOTS.length;i++){
-    const cur = WANTED_SNAPSHOTS[i];
-    const prevKeys = i>0 ? new Set(WANTED_SNAPSHOTS[i-1].data.map(wrSnapshotKey)) : null;
-    const curKeys = new Set(cur.data.map(wrSnapshotKey));
-    cur.data.forEach(r=>{
-      const status = (prevKeys===null) ? 'शुरुआती पेंडिंग' : (prevKeys.has(wrSnapshotKey(r)) ? 'पेंडिंग (पूर्व से चली आ रही)' : 'नया (इस माह जुड़ा)');
-      out.push(Object.assign({}, r, {month:cur.month, monthLabel:cur.label, status}));
-    });
-    if(prevKeys){
-      WANTED_SNAPSHOTS[i-1].data.forEach(r=>{
-        if(!curKeys.has(wrSnapshotKey(r))){
-          out.push(Object.assign({}, r, {month:cur.month, monthLabel:cur.label, status:'निस्तारण (इस माह हटा/गिरफ्तार)'}));
-        }
+  const out=[], seen=new Set(); let prev=null;
+  const ps=r=>wrPsEn(r.s)||wrK(r.s), grp=r=>ps(r)+'|'+wrIdFir(r.fir);
+  const count=list=>list.reduce((m,r)=>(m[ps(r)]=(m[ps(r)]||0)+1,m),{});
+  WANTED_SNAPSHOTS.forEach(cur=>{
+    const now=new Map(); cur.data.forEach(r=>{ const k=wrSnapshotKey(r); if(!now.has(k)) now.set(k,r); });
+    const add=(r,status)=>out.push(Object.assign({},r,{month:cur.month, monthLabel:cur.label, status}));
+    const eff=new Map(now);
+    if(!prev) now.forEach(r=>add(r,'शुरुआती पेंडिंग'));
+    else {
+      const gone=new Map([...prev].filter(([k])=>!now.has(k)));
+      const byGrp={}; gone.forEach((r,k)=>{ (byGrp[grp(r)]=byGrp[grp(r)]||[]).push(k); });
+      now.forEach((r,k)=>{
+        if(prev.has(k)) return add(r,'पेंडिंग (पूर्व से चली आ रही)');
+        const list=byGrp[grp(r)]||[], id=wrIdPerson(r.n);
+        const i=list.findIndex(g=>wrSim(wrIdPerson(gone.get(g).n),id)>=0.85);
+        if(i>-1){ gone.delete(list[i]); list.splice(i,1); return add(r,'पेंडिंग (वर्तनी अंतर — जाँचें)'); }
+        add(r, seen.has(k)?'नया (पुनः जुड़ा)':'नया (इस माह जुड़ा)');
+      });
+      const a=count([...prev.values()]), b=count(cur.data);
+      gone.forEach((r,k)=>{
+        const t=ps(r);
+        if(!b[t] || (a[t]>=10 && b[t]<a[t]*0.5)){ eff.set(k,r); add(r,'पेंडिंग (थाना सूची अधूरी — जाँचें)'); }
+        else add(r,'निस्तारण (इस माह हटा/गिरफ्तार)');
       });
     }
-  }
+    eff.forEach((r,k)=>seen.add(k)); prev=eff;
+  });
   return out;
 }
 function wrPopulateSnapMonthYearSelects(){
@@ -16947,7 +16969,8 @@ function wrApplyNewRows(rows, statusEl, mode){
   statusEl.innerHTML = '<span style="color:#1B5E20">✅ '+modeNote+'</span><br>🔄 सीधे Google Sheet में लिखा जा रहा है...';
   toast('✅ '+monthLabel+' का डेटा सेव हो गया — '+finalData.length+' रिकॉर्ड');
   const baseOk = '<span style="color:#1B5E20">✅ '+modeNote+'</span>';
-  wrPushToSheet(rows, mode, statusEl, baseOk);
+  if(WANTED_SNAPSHOTS[WANTED_SNAPSHOTS.length-1].month===monthKey) wrPushToSheet(rows, mode, statusEl, baseOk);
+  else statusEl.innerHTML = baseOk+'<br>🟢 पुराना माह इतिहास में सेव हुआ — ताज़ा सूची नहीं बदली।';
 }
 let _wrSyncAt = 0;
 /** वांछित रजिस्टर खुलने पर हर बार (अधिकतम हर 2 मिनट में) Google Sheet के "Wanted" टैब से मिलान करता है —
@@ -17270,13 +17293,23 @@ function renderWantedMonthlyPivot(){
   p.grand = bal(cellsOf(null,null));
   // महीना व स्थिति — गिनती के हिसाब से नहीं, तार्किक क्रम (कालक्रम/शुरुआती→नया→पेंडिंग→निस्तारण) में दिखाएं
   const monthOrder = {}; WANTED_SNAPSHOTS.forEach((s,i)=>{ monthOrder[s.label]=i; });
-  const statusOrder = {'शुरुआती पेंडिंग':0,'नया (इस माह जुड़ा)':1,'पेंडिंग (पूर्व से चली आ रही)':2,'निस्तारण (इस माह हटा/गिरफ्तार)':3};
+  const statusOrder = {'शुरुआती पेंडिंग':0,'नया (इस माह जुड़ा)':1,'नया (पुनः जुड़ा)':2,'पेंडिंग (पूर्व से चली आ रही)':3,'पेंडिंग (वर्तनी अंतर — जाँचें)':4,'पेंडिंग (थाना सूची अधूरी — जाँचें)':5,'निस्तारण (इस माह हटा/गिरफ्तार)':6};
   if(rowKey==='monthLabel') p.rowSet.sort((a,b)=>(monthOrder[a]??99)-(monthOrder[b]??99));
   else if(rowKey==='status') p.rowSet.sort((a,b)=>(statusOrder[a]??99)-(statusOrder[b]??99));
   if(colKey==='monthLabel') p.colSet.sort((a,b)=>(monthOrder[a]??99)-(monthOrder[b]??99));
   else if(colKey==='status') p.colSet.sort((a,b)=>(statusOrder[a]??99)-(statusOrder[b]??99));
   wrMonthlyPivotData = p;
-  let h = '<div style="overflow-x:auto;"><table class="data-tbl univ-pivot-tbl"><thead><tr><th class="upv-rowlabel">'+(WANTED_MONTHLY_PIVOT_DIMS.find(d=>d.key===rowKey)?.label||'पंक्ति')+'</th>';
+  /* माहवार आवक-जावक: पूर्व पेंडिंग (पिछली माह-अंत सूची) + नए − निस्तारण = माह अंत पेंडिंग */
+  let open=null, flow='<div style="overflow-x:auto;"><table class="data-tbl"><thead><tr><th>माह</th><th>पूर्व पेंडिंग</th><th>नए जुड़े</th><th>निस्तारण</th><th>माह के अंत में पेंडिंग</th></tr></thead><tbody>';
+  WANTED_SNAPSHOTS.forEach((s,i)=>{
+    const m=records.filter(r=>r.month===s.month), d=m.filter(isDisp).length, n=m.filter(r=>/^नया/.test(r.status)).length, close=m.length-d;
+    const py=i?WANTED_SNAPSHOTS[i-1].month.split('-').map(Number):null, cy=s.month.split('-').map(Number);
+    const gap=py && (cy[0]*12+cy[1])-(py[0]*12+py[1])>1;
+    flow+='<tr><td>'+escHtml(s.label)+(gap?' ⚠️ बीच के माह अपलोड नहीं':'')+'</td><td>'+(open===null?'-':open)+'</td><td>'+(open===null?'-':n)+'</td><td>'+(open===null?'-':d)+'</td><td><b>'+close+'</b></td></tr>';
+    open=close;
+  });
+  flow+='</tbody></table></div>';
+  let h = flow+'<div style="overflow-x:auto;"><table class="data-tbl univ-pivot-tbl"><thead><tr><th class="upv-rowlabel">'+(WANTED_MONTHLY_PIVOT_DIMS.find(d=>d.key===rowKey)?.label||'पंक्ति')+'</th>';
   p.colSet.forEach(c=>{ h+='<th>'+escHtml(c)+'</th>'; });
   h += '<th class="upv-total">शेष (निस्तारण छोड़कर)</th></tr></thead><tbody>';
   p.rowSet.forEach(rv=>{
@@ -25607,9 +25640,12 @@ function persons(text){
   });
 }
 function isoIn(t){
-  var x=cleanNo(t), re=/(\d{1,2})\s*[.\-\/]\s*(\d{1,2})\s*[.\-\/]\s*(20\d\d|\d\d)(?!\d)/g, m;
+  /* "01/01-01-2025" (FIR सं./दिनांक) को 01-01-2001 न पढ़ें: 2 अंक वाले वर्ष में दोनों विभाजक समान हों */
+  var x=cleanNo(t), re=/(\d{1,2})\s*([.\-\/])\s*(\d{1,2})\s*([.\-\/])\s*(20\d\d|\d\d)(?!\d)/g, m;
   while((m=re.exec(x))){
-    if(+m[2]>=1&&+m[2]<=12&&+m[1]>=1&&+m[1]<=31&&!/\d/.test(x.charAt(m.index-1))) return (m[3].length===2?'20':'')+m[3]+'-'+('0'+m[2]).slice(-2)+'-'+('0'+m[1]).slice(-2);
+    var y=m[5].length===2?'20'+m[5]:m[5];
+    var ok=m[5].length===4 || (m[2]===m[4] && !/^[.\-\/]\d/.test(x.slice(re.lastIndex)));
+    if(ok&&+y>=2015&&+y<=new Date().getFullYear()+1&&+m[3]>=1&&+m[3]<=12&&+m[1]>=1&&+m[1]<=31&&!/\d/.test(x.charAt(m.index-1))) return y+'-'+('0'+m[3]).slice(-2)+'-'+('0'+m[1]).slice(-2);
     re.lastIndex=m.index+1;
   }
   return '';
@@ -25791,7 +25827,7 @@ function confirmDate(d,name){
   var s=suggestDate(d);
   if(s.date&&s.date!==d.date){
     var msg=name+'\n\nलिखी तारीख़ '+dmy(d.date)+', घटनाओं के अनुसार '+dmy(s.date);
-    if(s.n>=4){ alert(msg+'\n\nरिपोर्ट '+dmy(s.date)+' पर सेव होगी। ज़रूरत हो तो "तारीख़ सुधारें" से बदलें।'); d.date=s.date; }
+    if(s.n>=4&&Math.abs(Date.parse(s.date)-Date.parse(d.date))<=7*864e5){ alert(msg+'\n\nरिपोर्ट '+dmy(s.date)+' पर सेव होगी। ज़रूरत हो तो "तारीख़ सुधारें" से बदलें।'); d.date=s.date; }
     else if(confirm(msg+'\n\nOK = '+dmy(s.date)+'\nCancel = लिखी हुई')) d.date=s.date;
   }
   var o=store[d.date];
