@@ -16608,11 +16608,26 @@ function wrIdFir(v){
   return nums.length ? [...new Set(nums)].sort((a,b)=>a-b).join(',') : t.replace(/[^a-z\u0900-\u097f]/g,'');
 }
 function wrSnapshotKey(r){ return (wrPsEn(r.s)||wrK(r.s))+'|'+wrIdFir(r.fir)+'|'+wrIdPerson(r.n); }
-function wrLoadSnapshotsFromStorage(){
-  try{ const raw = localStorage.getItem('wr_snapshots_v1'); if(raw) WANTED_SNAPSHOTS = JSON.parse(raw)||[]; }catch(e){ WANTED_SNAPSHOTS = []; }
+/* इतिहास IndexedDB में (localStorage में कुछ ही माह आ पाते थे) */
+function wrIdb(mode, fn){
+  return new Promise((ok,no)=>{
+    const o=indexedDB.open('dk_wanted',1);
+    o.onupgradeneeded=()=>o.result.createObjectStore('kv');
+    o.onerror=()=>no(o.error);
+    o.onsuccess=()=>{ const db=o.result, tx=db.transaction('kv',mode), rq=fn(tx.objectStore('kv'));
+      tx.oncomplete=()=>{ db.close(); ok(rq.result); }; tx.onabort=tx.onerror=()=>{ db.close(); no(tx.error); }; };
+  });
+}
+async function wrLoadSnapshotsFromStorage(){
+  let old=null;
+  try{ old=JSON.parse(localStorage.getItem('wr_snapshots_v1')||'null'); }catch(e){}
+  try{ const v=await wrIdb('readonly', s=>s.get('snapshots')); if(v){ WANTED_SNAPSHOTS=v; return; } }catch(e){}
+  if(old){ WANTED_SNAPSHOTS=old; wrSaveSnapshotsToStorage(); }
 }
 function wrSaveSnapshotsToStorage(){
-  try{ localStorage.setItem('wr_snapshots_v1', JSON.stringify(WANTED_SNAPSHOTS)); }catch(e){ /* स्टोरेज भर गया हो तो चुपचाप छोड़ें */ }
+  wrIdb('readwrite', s=>s.put(WANTED_SNAPSHOTS,'snapshots'))
+    .then(()=>{ try{ localStorage.removeItem('wr_snapshots_v1'); }catch(e){} })
+    .catch(()=>toast('⚠️ माहवार इतिहास इस डिवाइस पर सेव नहीं हुआ'));
 }
 /** नया माह-स्नैपशॉट सेव करता है (उसी माह का पहले से हो तो बदल देता है), फिर WANTED_DATA को
  * नवीनतम माह पर सेट करता है ताकि खोज/सूची हमेशा सबसे ताज़ा माह दिखाए। */
@@ -16628,13 +16643,16 @@ function wrPushHistoryToSheet(){
       aoa.push([s.month, s.label, ...keys.map(k=>r[k]||'')]);
     });
   });
-  pushSheetUpdate('wantedHistory', aoa, 'replace').catch(()=>{ /* चुपचाप — यह पृष्ठभूमि सिंक है, मुख्य सेव पहले ही हो चुका */ });
+  try{ localStorage.setItem('wr_hist_dirty','1'); }catch(e){}
+  pushSheetUpdate('wantedHistory', aoa, 'replace').then(res=>{ if(res!==false && !(res&&res.ok===false)) localStorage.removeItem('wr_hist_dirty'); }).catch(()=>{ /* चुपचाप — यह पृष्ठभूमि सिंक है, मुख्य सेव पहले ही हो चुका */ });
 }
 /** पेज खुलते समय — यदि इसी डिवाइस पर स्थानीय माहवार इतिहास खाली है, तो Google Sheet के
  * "WantedHistory" टैब से पुनर्निर्मित करने की कोशिश करता है (दूसरे डिवाइस से अपलोड किया गया इतिहास)। */
 async function wrRestoreHistoryFromSheetIfEmpty(force){
   if(WANTED_SNAPSHOTS.length && !force) return; // स्थानीय इतिहास पहले से है (force=true पर Sheet से मिलान किया जाता है)
   if(force && typeof LAST_MANUAL_SHEET_PUSH_AT!=='undefined' && LAST_MANUAL_SHEET_PUSH_AT && Date.now()-LAST_MANUAL_SHEET_PUSH_AT<180000) return; // अभी-अभी इसी डिवाइस से अपलोड हुआ — Google की कैश-देरी में पुराना न उठाएँ
+  /* पिछला अपलोड Sheet तक नहीं पहुँचा हो तो पुराना Sheet डेटा ऊपर न लिखें, दोबारा भेजें */
+  if(WANTED_SNAPSHOTS.length && localStorage.getItem('wr_hist_dirty')){ wrPushHistoryToSheet(); return; }
   try{
     const aoa = await fetchSheetAOA(SHEET_IDS.wantedHistory, SHEET_TABS.wantedHistory);
     if(!aoa || aoa.length<2) return;
@@ -16651,7 +16669,7 @@ async function wrRestoreHistoryFromSheetIfEmpty(force){
     }
     const restored = Object.values(byMonth).sort((a,b)=>a.month.localeCompare(b.month));
     if(restored.length){
-      const _hs = a=>a.length+'|'+a.map(x=>x.month+':'+x.data.length).join(',');
+      const _hs = a=>a.map(x=>x.month+':'+x.data.map(r=>keys.map(k=>String(r[k]||'').trim()).join('|')).join('~')).join(',');
       if(force && _hs(restored)===_hs(WANTED_SNAPSHOTS)) return; // कोई बदलाव नहीं
       WANTED_SNAPSHOTS = restored;
       wrSaveSnapshotsToStorage();
@@ -16665,6 +16683,8 @@ function wrAddSnapshot(monthKey, monthLabel, data){
   const idx = WANTED_SNAPSHOTS.findIndex(s=>s.month===monthKey);
   if(idx>-1) WANTED_SNAPSHOTS[idx] = {month:monthKey, label:monthLabel, data};
   else { WANTED_SNAPSHOTS.push({month:monthKey, label:monthLabel, data}); WANTED_SNAPSHOTS.sort((a,b)=>a.month.localeCompare(b.month)); }
+  const fixed=wrApplyCorrections();
+  if(fixed) toast('✏️ '+fixed+' प्रविष्टियों का सुधार पिछले माह के डेटा में भी लागू हुआ');
   wrSaveSnapshotsToStorage();
   if(WANTED_SNAPSHOTS.length){ const latest = WANTED_SNAPSHOTS[WANTED_SNAPSHOTS.length-1]; WANTED_DATA = latest.data; }
   wrPushHistoryToSheet();
@@ -16683,7 +16703,32 @@ function wrSim(a,b){
  * (2) थाना व FIR वही, केवल वर्तनी 85%+ मिलती हो → निस्तारण/नया नहीं, "जाँचें"
  * (3) थाने की सूची गायब या आधी से कम → निस्तारण नहीं, पेंडिंग रखकर "जाँचें"
  * (4) पहले के किसी माह में रही प्रविष्टि लौटे → "पुनः जुड़ा" */
+/* नई सूची में हुआ सुधार पुराने महीनों में भी लागू करें: थाना + FIR सं./वर्ष वही, और नाम वही
+ * (या पूरी पहचान 85%+ मिलती) हो, तथा जोड़ी एक ही बनती हो। नए से पुराने माह की ओर चलता है। */
+function wrFirNo(v){
+  const re=/(\d+)\s*\/\s*(\d{4}|\d{2})(?![\d\/])/g, t=wrText(v).replace(/\d{1,2}[.\-\/]\d{1,2}[.\-\/]\d{2,4}/g,' ');
+  let m; while((m=re.exec(t))){ let y=+m[2]; if(m[2].length===2) y+= y<=26?2000:(y>=90?1900:0); if(y>=1950&&y<=2100) return (+m[1])+'/'+y; }
+  return '';
+}
+function wrApplyCorrections(){
+  let changed=0;
+  const ps=r=>wrPsEn(r.s)||wrK(r.s);
+  const given=r=>wrIdPerson(String(r.n||'').split(/\s(?:पुत्र|पुत्री|पत्नी|पत्नि|s\/o|d\/o|w\/o)\s/i)[0]);
+  const same=(a,b)=>ps(a)===ps(b) && wrFirNo(a.fir) && wrFirNo(a.fir)===wrFirNo(b.fir)
+    && ((given(a).length>2 && given(a)===given(b)) || wrSim(wrIdPerson(a.n),wrIdPerson(b.n))>=0.85);
+  for(let i=WANTED_SNAPSHOTS.length-1;i>0;i--){
+    const cur=WANTED_SNAPSHOTS[i].data, old=WANTED_SNAPSHOTS[i-1].data;
+    const ck=new Set(cur.map(wrSnapshotKey)), ok=new Set(old.map(wrSnapshotKey));
+    const gone=old.filter(r=>!ck.has(wrSnapshotKey(r))), add=cur.filter(r=>!ok.has(wrSnapshotKey(r)));
+    gone.forEach(o=>{
+      const c=add.filter(a=>same(o,a));
+      if(c.length===1 && gone.filter(g=>same(g,c[0])).length===1){ o.n=c[0].n; o.fir=c[0].fir; changed++; }
+    });
+  }
+  return changed;
+}
 function wrBuildHistoryRecords(){
+  wrApplyCorrections();
   const out=[], seen=new Set(); let prev=null;
   const ps=r=>wrPsEn(r.s)||wrK(r.s), grp=r=>ps(r)+'|'+wrIdFir(r.fir);
   const count=list=>list.reduce((m,r)=>(m[ps(r)]=(m[ps(r)]||0)+1,m),{});
@@ -17071,7 +17116,7 @@ async function ensureWantedRegLoaded(){
     return;
   }
   wantedRegLoaded = true;
-  wrLoadSnapshotsFromStorage();
+  await wrLoadSnapshotsFromStorage();
   await wrSyncWantedFromSheet(true);
   await wrRestoreHistoryFromSheetIfEmpty(true);
   wrMultiSel.s = buildMultiSelect('wrStationFilter', wrUniqueVals('s'), wrFilters.s, 'थाना', runWantedSearch);
@@ -24398,7 +24443,14 @@ if(typeof mcr==='function') window.renderMcrBook=function(){
 (function(){
 var URL2='https://script.google.com/macros/s/AKfycbwq1l0a6gwxLunFsNfcBkDUUxIPXBrHhy6O3943f25gvA8IknmZxfcwDKu_zvFU1ozmng/exec';
 var ref=document.querySelector('nav button[data-pg="seizure"]');
-if(ref) ref.insertAdjacentHTML('beforebegin','<button type="button" onclick="window.open(\''+URL2+'\',\'_blank\',\'noopener\')">🚔 वांछित अपराधी सांख्यिकी पोर्टल</button>');
+/* सांख्यिकी पोर्टल अब इसी पोर्टल के पेज में खुलता है */
+var host=document.getElementById('malkhana');
+if(ref&&host){
+  ref.insertAdjacentHTML('beforebegin','<button type="button" data-pg="wrstat">🚔 वांछित अपराधी सांख्यिकी पोर्टल</button>');
+  host.insertAdjacentHTML('beforebegin','<div class="pg" id="wrstat"><p style="margin:6px 0"><a href="'+URL2+'" target="_blank" rel="noopener">↗ न खुले तो नए टैब में खोलें</a></p><iframe id="wrstat-frame" title="वांछित अपराधी सांख्यिकी पोर्टल" allow="clipboard-write" style="width:100%;height:80vh;border:0;background:#fff;border-radius:10px"></iframe></div>');
+  document.querySelector('nav button[data-pg="wrstat"]').addEventListener('click',function(){
+    var f=document.getElementById('wrstat-frame'); if(!f.getAttribute('src')) f.src=URL2; go('wrstat'); });
+}
 /* थाना/वृत्त: वांछित केवल देखने हेतु; माहवार रिपोर्ट केवल जिला एडमिन */
 function viewOnly(){
   var S=window.dkAuth&&dkAuth.ses, mark=document.getElementById('wrSnapshotSummary'); if(!mark) return;
