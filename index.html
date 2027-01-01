@@ -26012,12 +26012,19 @@ function special(text,sec,extra){
 }
 VIEWS.vishesh=function(r){
   var list=[], seen={};
+  /* गिरफ्तारी सूची से थाना + FIR के अनुसार व्यक्तियों का पूरा नाम-पता */
+  function fk(th,no){ var p=String(no||'').split('/'); return th+'|'+(+p[0])+'/'+(p[1]||''); }
+  var ar={};
+  allArrests().forEach(function(x){ if(x.prev||!x.row[8]) return; var w=x.row, k=fk(w[10],w[8]);
+    var t=[w[2],w[3]].filter(Boolean).join(' ')+(w[4]?', उम्र '+w[4]:'')+(w[6]?', निवासी '+w[6]:'');
+    if(!ar[k]) ar[k]=[]; if(ar[k].indexOf(t)<0) ar[k].push(t); });
+  function arrested(th,no){ var l=ar[fk(th,no)]; return l?l.map(function(t,i){ return (l.length>1?(i+1)+'. ':'')+t; }).join('\n'):'रिपोर्ट में गिरफ्तारी दर्ज नहीं'; }
   Object.keys(store).sort().forEach(function(day){ var d=store[day]; d.fir.concat(d.loc||[]).forEach(function(x){
     var no=repNo(x[2],day), th=psName(x[1]), k=th+'|'+no; if(seen[k]) return;
     var c=cctns(x[1],no), iso=c.iso||prevDay(day); if(!inR(iso,r)) return; seen[k]=1;
     var sec=c.sec||secText(x[3]);
     special([x[4],x[8]].join(' '),sec,[x[16]||'',(c.subs||[]).join(' ')].join(' ')).forEach(function(m){
-      list.push({iso:iso,cat:m[0],item:m[1],ps:th,row:[m[0],m[1],th,no,dmy(iso),sec,(c.type||''),(c.sub||''),c.io||'',c.st||'',x[5],x[6],x[8]]});
+      list.push({iso:iso,cat:m[0],item:m[1],ps:th,row:[m[0],m[1],th,no,dmy(iso),sec,(c.type||''),(c.sub||''),c.io||'',c.st||'',x[5],arrested(th,no),x[6],x[8]]});
     });
   }); });
   var cats=['दुपहिया वाहन चोरी','चौपहिया / भारी वाहन चोरी','पशु चोरी','मंदिर में चोरी','मोबाइल टावर में चोरी','विद्युत उपकरण / तार चोरी','विदेश भेजने / वीज़ा के नाम पर ठगी'];
@@ -26029,7 +26036,7 @@ VIEWS.vishesh=function(r){
   var an={}; list.forEach(function(x){ if(x.cat==='पशु चोरी') String(x.item).split(', ').forEach(function(k){ an[k]=(an[k]||0)+1; }); });
   list.sort(function(a,b){ return a.cat.localeCompare(b.cat,'hi')||b.iso.localeCompare(a.iso); });
   return sec3('थाना-वार विश्लेषण तालिका',['थाना'].concat(cats),sum)+sec3('नतीजा-वार',['श्रेणी','दर्ज','चार्जशीट','एफआर','लंबित'],res)+bars('पशु चोरी: पशु-वार',an)+
-    cats.map(function(c){ return sec3(c+' : प्रकरण सूची',['विशेष श्रेणी','वाहन / पशु','थाना','FIR सं./वर्ष','दिनांक','धारा','अपराध श्रेणी','उपश्रेणी','अनुसंधान अधिकारी','नतीजा / स्थिति','परिवादी','घटना स्थल व समय','संक्षिप्त विवरण'],list.filter(function(x){ return x.cat===c; }).map(function(x){ return x.row; })); }).join('');
+    cats.map(function(c){ return sec3(c+' : प्रकरण सूची',['विशेष श्रेणी','वाहन / पशु','थाना','FIR सं./वर्ष','दिनांक','धारा','अपराध श्रेणी','उपश्रेणी','अनुसंधान अधिकारी','नतीजा / स्थिति','परिवादी','गिरफ्तार व्यक्ति (पूर्ण नाम व पता)','घटना स्थल व समय','संक्षिप्त विवरण'],list.filter(function(x){ return x.cat===c; }).map(function(x){ return x.row; })); }).join('');
 };
 VIEWS.gau=function(r){
   var brief={};
