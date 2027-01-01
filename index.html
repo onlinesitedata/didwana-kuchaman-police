@@ -6692,6 +6692,8 @@ let dbCharts = {};
 
 function buildRecords(){
   dbRecords = RAW.map(r=>{
+    /* SAS का 498A शीर्ष रिपोर्टों की 'महिला उत्पीड़न' श्रेणी में गिनें */
+    if(/cruelty\s*by\s*husband/i.test(r[5]||'')) r[5]='Women Harassment';
     const d = r[1];
     const y = d ? parseInt(d.slice(0,4)) : null;
     const m = d ? parseInt(d.slice(5,7)) : null;
