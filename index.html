@@ -5631,26 +5631,13 @@ const MALKHANA_FORMATS = {
   item_wise_annual:{
     title:'मद-वार वार्षिक सूचना', praroop:'मद-वार वार्षिक', icon:'📑',
     descLabel:'विवरण', hasYogCol:true,
-    cols:[
-      {k:'faisla_shuda',    label:'फैसलाशुदा',      grp:'चालान'},
-      {k:'court_trial_ch',  label:'कोर्ट ट्रायल',    grp:'चालान'},
-      {k:'swikrit_shuda',   label:'स्वीकृतशुदा',    grp:'एफआर'},
-      {k:'court_trial_fr',  label:'कोर्ट ट्रायल',    grp:'एफआर'},
-      {k:'court_trial',     label:'कोर्ट ट्रायल',    grp:''},
-      {k:'jer_anusandhan',  label:'जेर अनुसंधान',   grp:''},
-      {k:'police_act_38',   label:'38 पुलिस एक्ट',  grp:''},
-      {k:'marg',            label:'मर्ग',            grp:''},
-      {k:'jama_talashi',    label:'जामा तलाशी',     grp:''},
-      {k:'mv_act_207',      label:'207 ग एमवी एक्ट', grp:''},
-      {k:'abkari',          label:'आबकारी',          grp:''},
-      {k:'amanti_hathiyar', label:'अमानती हथियार',  grp:''},
-      {k:'anya',            label:'अन्य',            grp:''}
-    ],
+    cols:[{k:'faisla_shuda',label:'फैसलाशुदा',grp:'चालान'},{k:'court_trial_ch',label:'जैर ट्रायल',grp:'चालान'},{k:'swikrit_shuda',label:'स्वीकृतशुदा',grp:'एफआर'},{k:'court_trial_fr',label:'जैर ट्रायल',grp:'एफआर'},{k:'jer_anusandhan',label:'जैर तफ्तीश',grp:''},{k:'crpc_102',label:'102 सीआरपीसी',grp:''},{k:'police_act_38',label:'38 पुलिस एक्ट',grp:''},{k:'marg',label:'मर्ग',grp:''},{k:'jama_talashi',label:'जामा तलाशी',grp:''},{k:'mv_act_207',label:'207 एमवी एक्ट',grp:''},{k:'abkari_19_54',label:'19/54 आबकारी',grp:''},{k:'abkari_16_54',label:'16/54 आबकारी',grp:''},{k:'explosive',label:'एक्सप्लोसिव एक्ट',grp:''},{k:'ndps',label:'एनडीपीएस एक्ट',grp:''},{k:'khanan',label:'खनन के प्रकरणों में',grp:''},{k:'anya',label:'अन्य',grp:''}],
     rows:[
       {k:'start_pending', label:'वर्ष के शुरू पैण्डिंग'},
       {k:'received',      label:'इस वर्ष में दिनांक तक प्राप्त'},
       {k:'total',         label:'योग', autoRow:'sum', of:['start_pending','received']},
-      {k:'disposed',      label:'दिनांक तक निस्तारण'}
+      {k:'disposed',      label:'दिनांक तक निस्तारण'},
+      {k:'balance',       label:'शेष', autoRow:'diff', of:['total','disposed']}
     ]
   }
 };
@@ -26684,6 +26671,83 @@ body.mk-link .topbar,body.mk-link #nav,body.mk-link [onclick*="ShareWhatsapp"],b
     });
     var out=h.innerHTML; h.remove(); return out;
   };
+})();
+</script>
+<script>
+/* मालखाना: थानों का सर्वर पर सेव डेटा पेज खुलते/माह बदलते ही इस डिवाइस पर लाएँ */
+(function(){
+  var last='', at=0, busy=false;
+  function el(id){ return document.getElementById(id); }
+  async function pull(force){
+    var pg=el('malkhana'); if(!pg||busy) return;
+    var y=el('mk-year').value, m=el('mk-month').value, link=document.body.classList.contains('mk-link'), th=link?el('mk-thana').value:'';
+    if(!y||!m||(link&&!th)) return;
+    var id=y+'-'+m+'-'+th; if(!force&&id===last&&Date.now()-at<60000) return;
+    busy=true; note.textContent='⏳ सर्वर से थानों का डेटा लाया जा रहा है…';
+    var got=0, err='';
+    await Promise.all(Object.keys(MALKHANA_FORMATS).map(async function(f){
+      var res=await fetchFromServer('malkhana',f,+y,+m,th);
+      if(!res||!res.ok){ err=(res&&res.error)||'सर्वर से उत्तर नहीं'; return; }
+      (res.rows||[]).forEach(function(r){
+        if(!r||!r.thana||!r.payload) return;
+        var k=sk('mk',f,r.thana,+y,+m);
+        /* इस डिवाइस पर अभी न भेजा गया बदलाव ऊपर न लिखें */
+        if(localStorage.getItem(k)&&localStorage.getItem('synced_'+k)==='0') return;
+        if(saveData(k,r.payload)){ markSynced(k,true); got++; }
+      });
+    }));
+    busy=false; last=err?'':id; at=Date.now();
+    note.textContent=err?'❌ सर्वर से डेटा नहीं आया: '+err:'✅ '+MONTHS[m-1]+' '+y+': सर्वर से '+got+' प्रविष्टियाँ मिलीं';
+    try{ apPageStatus(); }catch(e){}
+    try{ if(!link&&typeof renderMkCommand==='function'){ _mkCc.year=+y; _mkCc.month=+m; renderMkCommand(); } }catch(e){}
+  }
+  var note=document.createElement('div');
+  function init(){
+    var pg=el('malkhana'); if(!pg) return;
+    var bar=document.createElement('div'); bar.style.cssText='display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin:8px 0';
+    var b=document.createElement('button'); b.type='button'; b.textContent='🔄 सर्वर से ताज़ा करें'; b.onclick=function(){ pull(true); };
+    bar.appendChild(b); bar.appendChild(note); pg.insertBefore(bar,pg.firstChild);
+    var u=window.mkCtxUpdate; window.mkCtxUpdate=function(){ var o=u.apply(this,arguments); pull(); return o; };
+    ['mk-year','mk-month','mk-thana'].forEach(function(i){ el(i).addEventListener('change',function(){ pull(); }); });
+    new MutationObserver(function(){ if(pg.classList.contains('on')) pull(); }).observe(pg,{attributes:true,attributeFilter:['class']});
+    if(pg.classList.contains('on')) pull();
+  }
+  if(document.readyState==='complete') init(); else window.addEventListener('load',init);
+})();
+</script>
+<script>
+/* मद-वार प्रारूप में माह-अंत दिनांक; लिंक पर सीधे वही प्रारूप; वाहन में केवल "एक प्रविष्टि" */
+(function(){
+  function el(i){ return document.getElementById(i); }
+  function dates(){
+    var y=+el('mk-year').value, m=+el('mk-month').value, c=MALKHANA_FORMATS.item_wise_annual; if(!y||!m) return;
+    var d=('0'+new Date(y,m,0).getDate()).slice(-2)+'-'+('0'+m).slice(-2)+'-'+y;
+    c.rows[1].label='इस वर्ष में दिनांक '+d+' तक प्राप्त'; c.rows[3].label='दिनांक '+d+' तक निस्तारण';
+  }
+  ['openMalkhanaEntry','downloadMalkhana','viewMalkhanaHistory'].forEach(function(n){ var f=window[n]; window[n]=function(){ try{dates();}catch(e){} return f.apply(this,arguments); }; });
+  function init(){
+    ['vehicle_thana','vehicle_gic'].forEach(function(k){ var b=document.querySelector('#malkhana [onclick="openMalkhanaEntry(\''+k+'\')"]'); if(b) b.closest('.pcard').style.display='none'; });
+    /* एक प्रविष्टि वाला खंड अन्य प्रारूपों जैसे कार्ड में, वाहन कार्डों की जगह क्रम से */
+    var one=document.querySelector('#malkhana [onclick="vhOpen()"]'), vc=document.querySelector('#malkhana [onclick="openMalkhanaEntry(\'vehicle_thana\')"]');
+    if(one&&vc){ var blk=one.parentNode.parentNode, ref=vc.closest('.pcard');
+      blk.className='pcard'; blk.style.cssText='--ca:#E5484D';
+      blk.querySelector('b').outerHTML='<div class="pcard-head"><div class="pcard-icon">🚗</div><span class="pcard-badge">वाहन</span></div><div class="pcard-title">वाहन निस्तारण — एक प्रविष्टि, चारों प्रारूप</div>';
+      one.parentNode.className='pcard-actions'; ref.parentNode.insertBefore(blk,ref); }
+    /* वाहन "एक प्रविष्टि" को अन्य प्रारूपों के क्रम में, उसी कार्ड रूप में रखें */
+    var vo=document.querySelector('#malkhana [onclick="vhOpen()"]'), old=document.querySelector('#malkhana [onclick="openMalkhanaEntry(\'vehicle_thana\')"]');
+    if(vo&&old){ var vb=vo.parentNode.parentNode, at=old.closest('.pcard'); vb.className='pcard'; vb.style.cssText='--ca:#E5484D'; at.parentNode.insertBefore(vb,at); }
+    var save=window.vhSave;
+    if(save) window.vhSave=function(){
+      var o=save.apply(this,arguments), b=document.querySelector('[onclick="vhSave()"]'); if(!b) return o;
+      var old=el('vh-dl'); if(old) old.remove();
+      var src=document.querySelectorAll('[onclick^="vhShow("]'), box=document.createElement('div'); box.id='vh-dl';
+      box.style.cssText='display:flex;gap:8px;flex-wrap:wrap;margin:10px 0'; box.innerHTML='<b style="width:100%">चारों प्रारूप देखें / डाउनलोड करें:</b>';
+      Array.prototype.slice.call(src,0,4).forEach(function(x){ box.appendChild(x.cloneNode(true)); });
+      b.parentNode.insertAdjacentElement('afterend',box); return o;
+    };
+    var ok=el('mk-gate-ok'); if(ok){ var go0=ok.onclick; ok.onclick=function(){ go0.apply(this,arguments); if(!el('mk-gate')) openMalkhanaEntry('item_wise_annual'); }; }
+  }
+  if(document.readyState==='complete') init(); else window.addEventListener('load',init);
 })();
 </script>
 </body>
