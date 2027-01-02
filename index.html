@@ -26732,7 +26732,7 @@ body.mk-link .topbar,body.mk-link #nav,body.mk-link [onclick*="ShareWhatsapp"],b
     if(one&&vc){ var blk=one.parentNode.parentNode, ref=vc.closest('.pcard');
       blk.className='pcard'; blk.style.cssText='--ca:#E5484D';
       blk.querySelector('b').outerHTML='<div class="pcard-head"><div class="pcard-icon">🚗</div><span class="pcard-badge">वाहन</span></div><div class="pcard-title">वाहन निस्तारण — एक प्रविष्टि, चारों प्रारूप</div>';
-      one.parentNode.className='pcard-actions'; ref.parentNode.insertBefore(blk,ref); }
+      one.parentNode.className='pcard-actions'; one.className='btn-fill maroon'; one.textContent='📝 डेटा भरें'; ref.parentNode.insertBefore(blk,ref); }
     /* वाहन "एक प्रविष्टि" को अन्य प्रारूपों के क्रम में, उसी कार्ड रूप में रखें */
     var vo=document.querySelector('#malkhana [onclick="vhOpen()"]'), old=document.querySelector('#malkhana [onclick="openMalkhanaEntry(\'vehicle_thana\')"]');
     if(vo&&old){ var vb=vo.parentNode.parentNode, at=old.closest('.pcard'); vb.className='pcard'; vb.style.cssText='--ca:#E5484D'; at.parentNode.insertBefore(vb,at); }
@@ -26746,6 +26746,49 @@ body.mk-link .topbar,body.mk-link #nav,body.mk-link [onclick*="ShareWhatsapp"],b
       b.parentNode.insertAdjacentElement('afterend',box); return o;
     };
     var ok=el('mk-gate-ok'); if(ok){ var go0=ok.onclick; ok.onclick=function(){ go0.apply(this,arguments); if(!el('mk-gate')) openMalkhanaEntry('item_wise_annual'); }; }
+  }
+  if(document.readyState==='complete') init(); else window.addEventListener('load',init);
+})();
+</script>
+<script>
+/* थाना-वार समग्र मालखाना डाउनलोड तथा रजिस्टर हेतु लैंडस्केप मद-वार सारणी */
+(function(){
+  function el(i){ return document.getElementById(i); }
+  var CSS='@page{size:A4 landscape;margin:8mm} @page Section1{size:841.9pt 595.3pt;mso-page-orientation:landscape;margin:22pt} div.Section1{page:Section1}'
+   +'*{-webkit-print-color-adjust:exact;print-color-adjust:exact} body{font-family:Mangal,"Noto Sans Devanagari",sans-serif;color:#101828;margin:0}'
+   +'.hd{background:#0E1B33;color:#fff;text-align:center;padding:8px;border-bottom:4px solid #E8A33D} .hd b{font-size:16px} h3{font-size:13px;color:#8B1A1A;margin:10px 0 4px}'
+   +'table{width:100%!important;border-collapse:collapse;font-size:9.5px!important} th,td{border:1px solid #334155!important;padding:4px 2px!important;text-align:center;word-break:break-word}'
+   +'th{background:#1F2D4D!important;color:#fff!important} tr:nth-child(even) td{background:#EEF1F8} .pg{page-break-after:always} .pg:last-child{page-break-after:auto}'
+   +'.sg{width:100%;margin-top:34px;border:0} .sg td{border:0!important;background:#fff!important;font-size:11px;font-weight:bold}';
+  function ctx(){ var t=el('mk-thana').value, y=+el('mk-year').value, m=+el('mk-month').value; if(!t||!y||!m){ toast('⚠️ पहले थाना, वर्ष और माह चुनें'); return null; } return {t:t,y:y,m:m}; }
+  function head(c,title){ return '<div class="hd"><b>'+escHtml(title)+'</b><br>थाना '+escHtml(c.t)+', जिला डीडवाना-कुचामन — माह '+MONTHS[c.m-1]+' '+c.y+'</div>'; }
+  var SIGN='<table class="sg"><tr><td>हस्ताक्षर मालखाना प्रभारी</td><td>हस्ताक्षर थानाधिकारी</td></tr></table>';
+  function section(k,c){
+    var cfg=MALKHANA_FORMATS[k], s=loadData(sk('mk',k,c.t,c.y,c.m));
+    if(k==='item_wise_annual'){ var d=('0'+new Date(c.y,c.m,0).getDate()).slice(-2)+'-'+('0'+c.m).slice(-2)+'-'+c.y; cfg.rows[1].label='इस वर्ष में दिनांक '+d+' तक प्राप्त'; cfg.rows[3].label='दिनांक '+d+' तक निस्तारण'; }
+    return '<h3>'+escHtml(cfg.title)+(s?'':' (अभी नहीं भरा)')+'</h3>'+buildMalkhanaPrintTable(cfg,(s&&s.data)||{},c.t,MONTHS[c.m-1],c.y);
+  }
+  function vehicles(c){
+    var out='';
+    for(var i=0;i<4;i++){ try{ var R=vhBuild(i,c.y,c.m), rows=R.rows.filter(function(r){ return r[1]===c.t; }); if(!rows.length) continue;
+      out+='<div class="pg">'+head(c,R.title)+'<table><tr>'+R.head.map(function(h){return '<th>'+h+'</th>';}).join('')+'</tr>'+rows.map(function(r){return '<tr>'+r.map(function(x){return '<td>'+escHtml(String(x==null?'':x))+'</td>';}).join('')+'</tr>';}).join('')+'</table>'+SIGN+'</div>'; }catch(e){ console.error(e); } }
+    return out;
+  }
+  window.mkBundle=function(kind,only){
+    var c=ctx(); if(!c) return;
+    var body=only ? '<div class="pg">'+head(c,'मद-वार वार्षिक सूचना — मालखाना रजिस्टर')+section(only,c)+SIGN+'</div>'
+      : Object.keys(MALKHANA_FORMATS).filter(function(k){ return k!=='vehicle_thana'&&k!=='vehicle_gic'; }).map(function(k){ return '<div class="pg">'+head(c,'समग्र मालखाना सूचना')+section(k,c)+SIGN+'</div>'; }).join('')+vehicles(c);
+    var name=(only?'Malkhana_Register':'Samagra_Malkhana')+'_'+c.t+'_'+c.m+'_'+c.y;
+    var html='<html xmlns:w="urn:schemas-microsoft-com:office:word"><head><meta charset="utf-8"><title>'+escHtml(name)+'</title><style>'+CSS+'</style></head><body><div class="Section1">'+body+'</div></body></html>';
+    if(kind==='doc'){ var a=document.createElement('a'); a.href=URL.createObjectURL(new Blob(['\ufeff'+html],{type:'application/msword'})); a.download=name+'.doc'; document.body.appendChild(a); a.click(); a.remove(); return; }
+    var w=window.open('','_blank'); if(!w){ alert('पॉप-अप की अनुमति दें'); return; }
+    w.document.write(html); w.document.close(); w.focus(); setTimeout(function(){ w.print(); },500);
+  };
+  function init(){
+    var first=document.querySelector('#malkhana [onclick="openMalkhanaEntry(\'malkhana_summary\')"]'), reg=document.querySelector('#malkhana [onclick="openMalkhanaEntry(\'item_wise_annual\')"]');
+    var btn=function(c,t,call){ return '<button type="button" class="btn-fill '+c+'" onclick="'+call+'">'+t+'</button>'; };
+    if(first){ var ref=first.closest('.pcard'); ref.insertAdjacentHTML('beforebegin','<div class="pcard" style="--ca:#0E1B33;margin-bottom:14px"><div class="pcard-head"><div class="pcard-icon">🗂️</div><span class="pcard-badge">थानाधिकारी हेतु</span></div><div class="pcard-title">समग्र मालखाना सूचना — सभी प्रारूप एक साथ</div><div class="pcard-desc">ऊपर चुने थाना व माह की सूचना, लैंडस्केप पृष्ठों में।</div><div class="pcard-actions">'+btn('maroon','🖨 प्रिंट / PDF',"mkBundle('print')")+btn('sm','📝 Word',"mkBundle('doc')")+'</div></div>'); }
+    if(reg) reg.parentNode.insertAdjacentHTML('beforeend',btn('sm','🖨 रजिस्टर प्रिंट (लैंडस्केप)',"mkBundle('print','item_wise_annual')")+btn('sm','📝 रजिस्टर Word',"mkBundle('doc','item_wise_annual')"));
   }
   if(document.readyState==='complete') init(); else window.addEventListener('load',init);
 })();
