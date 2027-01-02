@@ -10261,7 +10261,7 @@ function downloadUnivResults(){
   const header = ['स्रोत (जॉइन्ड)','थाना','सर्किल','FIR नंबर','दिनांक','धारा/Act','INV. BASE ACT & SECTION','Punishment Year','स्थिति','IO','Information Source'];
   const lines = [header.map(csvEsc).join(',')];
   univResultsFull.forEach(r=>{
-    lines.push([r.src,r.psHi,r.circle,r.fir,r.date,r.section,r.invBaseSection,r.punishmentYear,r.status,r.io,r.infoSource].map(v=>csvEsc(v||'')).join(','));
+    lines.push([r.src,r.psHi,r.circle,r.fir,r.date,dkSecHi(r.section),dkSecHi(r.invBaseSection),r.punishmentYear,r.status,r.io,r.infoSource].map(v=>csvEsc(v||'')).join(','));
   });
   dlBlob(lines.join('\r\n'), 'text/csv;charset=utf-8', 'universal-search-results.csv');
 }
@@ -10400,7 +10400,7 @@ function downloadUnivExcel(){
     ...US_ORDER.filter(k=>A.st[k]).map(k=>[US_LBL[k],A.st[k]+' ('+pc(A.st[k])+')']),
     ['निस्तारण दर (चालान+एफ.आर.)',pc((A.st.chargesheet||0)+(A.st.fr||0))],['1 वर्ष से अधिक पेंडिंग',A.old1],['औसत पेंडिंग आयु (दिन)',A.ageN?Math.round(A.ageSum/A.ageN):0],['तीनों स्रोतों में मिलान',A.full3]];
   const psRows=Object.entries(A.ps).sort((a,b)=>b[1].t-a[1].t).map(([n,o])=>[n,o.t,o.chargesheet||0,o.fr||0,(o.pending||0)+(o['1939']||0),o.other||0,((((o.pending||0)+(o['1939']||0))/o.t)*100).toFixed(1)+'%']);
-  const rows=R.map((r,i)=>[i+1,r.src||'',r.psHi||'',r.fir||'',r.date||'',r.section||'',r.invBaseSection||'',r.punishmentYear||'',r.statusDisplay||r.status||'',r.frSub?(FR_SUB_LABELS[r.frSub]||r.frSub):'',r.io||'',r.infoSource||'']);
+  const rows=R.map((r,i)=>[i+1,r.src||'',r.psHi||'',r.fir||'',r.date||'',dkSecHi(r.section),dkSecHi(r.invBaseSection),r.punishmentYear||'',r.statusDisplay||r.status||'',r.frSub?(FR_SUB_LABELS[r.frSub]||r.frSub):'',r.io||'',r.infoSource||'']);
   exportRowsToXLSX('universal-search-analysis.xlsx',[
     {name:'सारांश',aoa:sum,colWidths:[34,40]},
     {name:'थाना-वार',aoa:[['थाना','कुल','चालान','एफ.आर.','पेंडिंग','अन्य','पेंडेंसी %'],...psRows],colWidths:[22,8,9,9,9,8,12]},
@@ -10774,8 +10774,8 @@ function univReportHtml(R,cols,gb,kind){
   const kp=`<table class="kp"><tr><td class="k0"><b>${R.length}</b><br>कुल प्रकरण</td>${US_ORDER.filter(k=>stc[k]).map(k=>`<td style="border-top:4px solid ${US_CLR[k]}"><b style="color:${US_CLR[k]}">${stc[k]}</b><br>${esc(US_LBL[k])}</td>`).join('')}</tr></table>`;
   const head='<tr>'+cols.map(c=>`<th>${esc(c[1])}</th>`).join('')+'</tr>';
   let n=0;
-  const full=(l,v)=>v?`<div style="margin-bottom:3px"><b style="color:#5b6b85;font-size:7.5pt">${l}</b><br>${esc(v).replace(/\n/g,'<br>')}</div>`:'';
-  const row=r=>{ n++; return '<tr>'+cols.map(c=>{ const v=c[2](r,n-1); if(c[0]==='sec') return `<td style="min-width:220px">${full('पूर्ण धारा / Act',r.section)}${cols.some(x=>x[0]==='inv')?'':full('INV. BASE ACT &amp; SECTION',r.invBaseSection)}</td>`; if(c[0]==='st'){ const k=usKey(r); return `<td><span class="bd" style="background:${US_CLR[k]};color:#fff">&nbsp;${esc(v)}&nbsp;</span></td>`; } return `<td${['sr','fir','date','year','age'].includes(c[0])?' style="white-space:nowrap"':''}>${esc(v)}</td>`; }).join('')+'</tr>'; };
+  const full=(l,v)=>v?`<div style="margin-bottom:3px"><b style="color:#5b6b85;font-size:7.5pt">${l}</b><br>${esc(dkSecHi(v)).replace(/\n/g,'<br>')}</div>`:'';
+  const row=r=>{ n++; return '<tr>'+cols.map(c=>{ const v=c[2](r,n-1); if(c[0]==='sec') return `<td style="min-width:220px">${full('पूर्ण धारा / Act',r.section)}${cols.some(x=>x[0]==='inv')?'':full('INV. BASE ACT &amp; SECTION',r.invBaseSection)}</td>`; if(c[0]==='st'){ const k=usKey(r); return `<td><span class="bd" style="background:${US_CLR[k]};color:#fff">&nbsp;${esc(v)}&nbsp;</span></td>`; } if(c[0]==='inv') return `<td>${esc(dkSecHi(v))}</td>`; return `<td${['sr','fir','date','year','age'].includes(c[0])?' style="white-space:nowrap"':''}>${esc(v)}</td>`; }).join('')+'</tr>'; };
   const gk={ps:r=>r.psHi||r.ps||'—',st:r=>US_LBL[usKey(r)],yr:r=>String(r.year||'—'),off:r=>univOffTitles(r)[0],cat:r=>univCatLabelOf(r)}[gb];
   let body='';
   if(gk){
@@ -17457,7 +17457,7 @@ function downloadPivotDrill(){
   const {records, kind} = pivotDrillCurrent;
   if(kind==='univ'){
     const headers=['स्रोत','थाना','सर्किल','FIR नंबर','दिनांक','धारा/Act','INV. BASE ACT & SECTION','Punishment Year','स्थिति','IO'];
-    const rows = records.map(r=>[r.src,r.psHi,r.circle,r.fir,r.date,r.section,r.invBaseSection,r.punishmentYear,r.status,r.io].map(v=>v||''));
+    const rows = records.map(r=>[r.src,r.psHi,r.circle,r.fir,r.date,dkSecHi(r.section),dkSecHi(r.invBaseSection),r.punishmentYear,r.status,r.io].map(v=>v||''));
     downloadStyledXlsx(headers, rows, 'pivot-vivaran-universal-search.xlsx', 'Universal Search', 0);
   } else {
     const headers=['नाम/पिता/जाति/उम्र/पता','थाना (जहां वांछित)','SHO/मोबाइल','FIR/धारा','गृह थाना','गृह जिला','राज्य','अपराधी प्रकार','अपराध प्रकार','वारंट CS/न्यायालय','ईनाम','जिला','Data From'];
@@ -25152,7 +25152,8 @@ window.DK_ACC_URL='https://script.google.com/macros/s/AKfycbyC0MhQ8-K17Oe0NYII8f
     return t.replace(RE,function(m,act,sec){ var lead=act.match(/^\s*/)[0]; var a=act.trim(); if(/पोक्सो|POCSO/i.test(a)) a='पोक्सो एक्ट'; else if(/अनुसूचित जाति|SC\/?ST/i.test(a)) a='एससी/एसटी एक्ट'; return lead+'धारा '+sec.replace(/\s*,\s*/g,', ')+' - '+a; });
   }
   if(typeof window==='undefined'){ module.exports=fmt; return; }
-  var old=window.scHindiSection;
+  window.dkSecHi=function(t){ return t?fmt(String(t)):''; };
+var old=window.scHindiSection;
   if(old) window.scHindiSection=function(x){ return old(x).map(fmt); };
   function walk(root){
     var w=document.createTreeWalker(root,NodeFilter.SHOW_TEXT), n=root.nodeType===3?root:w.nextNode();
