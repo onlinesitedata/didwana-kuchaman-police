@@ -10774,7 +10774,8 @@ function univReportHtml(R,cols,gb,kind){
   const kp=`<table class="kp"><tr><td class="k0"><b>${R.length}</b><br>कुल प्रकरण</td>${US_ORDER.filter(k=>stc[k]).map(k=>`<td style="border-top:4px solid ${US_CLR[k]}"><b style="color:${US_CLR[k]}">${stc[k]}</b><br>${esc(US_LBL[k])}</td>`).join('')}</tr></table>`;
   const head='<tr>'+cols.map(c=>`<th>${esc(c[1])}</th>`).join('')+'</tr>';
   let n=0;
-  const row=r=>{ n++; return '<tr>'+cols.map(c=>{ const v=c[2](r,n-1); if(c[0]==='st'){ const k=usKey(r); return `<td><span class="bd" style="background:${US_CLR[k]};color:#fff">&nbsp;${esc(v)}&nbsp;</span></td>`; } return `<td${['sr','fir','date','year','age'].includes(c[0])?' style="white-space:nowrap"':''}>${esc(v)}</td>`; }).join('')+'</tr>'; };
+  const full=(l,v)=>v?`<div style="margin-bottom:3px"><b style="color:#5b6b85;font-size:7.5pt">${l}</b><br>${esc(v).replace(/\n/g,'<br>')}</div>`:'';
+  const row=r=>{ n++; return '<tr>'+cols.map(c=>{ const v=c[2](r,n-1); if(c[0]==='sec') return `<td style="min-width:220px">${full('पूर्ण धारा / Act',r.section)}${cols.some(x=>x[0]==='inv')?'':full('INV. BASE ACT &amp; SECTION',r.invBaseSection)}</td>`; if(c[0]==='st'){ const k=usKey(r); return `<td><span class="bd" style="background:${US_CLR[k]};color:#fff">&nbsp;${esc(v)}&nbsp;</span></td>`; } return `<td${['sr','fir','date','year','age'].includes(c[0])?' style="white-space:nowrap"':''}>${esc(v)}</td>`; }).join('')+'</tr>'; };
   const gk={ps:r=>r.psHi||r.ps||'—',st:r=>US_LBL[usKey(r)],yr:r=>String(r.year||'—'),off:r=>univOffTitles(r)[0],cat:r=>univCatLabelOf(r)}[gb];
   let body='';
   if(gk){
@@ -11604,7 +11605,8 @@ function populatePendencyYearSelect(){
   const years = availablePendencyYears(rows);
   const sel = document.getElementById('pendYear');
   const cur = sel.value;
-  const defYear = years.includes(2025) ? 2025 : (years[0]||new Date().getFullYear());
+  const prevY = new Date().getFullYear()-1;
+  const defYear = years.includes(prevY) ? prevY : (years[0]||prevY);
   sel.innerHTML = years.map(y=>`<option value="${y}"${y==(cur||defYear)?' selected':''}>${y}</option>`).join('');
   if(!years.includes(parseInt(cur,10))) sel.value = defYear;
 }
@@ -22519,8 +22521,8 @@ function dhQ4(){
 
     /* 27 — वृताधिकारी हेतु वृत्तवार विश्लेषण नोट: सकारात्मक / नकारात्मक बिन्दु, थानावार सुधार, आगामी माह के अंत तक लक्ष्य */
     try{
-      var nxt=m<12?m+1:null, nxtN=nxt?MONTHS[nxt-1]:'', PA=null;
-      try{ var pr2=buildPendencyRows('fdc'); if(!pr2.some(function(r){return r.regYear===y-1})) pr2=buildPendencyRows('generic'); PA=aggregatePendency(pr2,y-1); }catch(e){}
+      var nxt=m<12?m+1:1, ty=m<12?y:y+1, nxtN=MONTHS[nxt-1], PA=null; /* दिसम्बर के बाद आगामी माह = अगले वर्ष की जनवरी */
+      try{ var pr2=buildPendencyRows('fdc'); if(!pr2.some(function(r){return r.regYear===ty-1})) pr2=buildPendencyRows('generic'); PA=aggregatePendency(pr2,ty-1); }catch(e){}
       try{ if(PA&&Q4&&Q4.fdc){ var cp={}; Q4.rows.forEach(function(x){cp[x.ps]=(cp[x.ps]||0)+1});
           PA.stations.forEach(function(st){ var n=cp[st.ps]||0; st.ui=Math.max(0,st.ui+st.uiOld-n); st.uiOld=n; });
           PA.circles.forEach(function(ci){ var a=0,u=0; PA.stations.forEach(function(st){ if(st.circle===ci.circle){a+=st.uiOld;u+=st.ui;} }); ci.uiOld=a; ci.ui=u; });
@@ -22565,14 +22567,14 @@ function dhQ4(){
         /* आगामी माह के अंत तक लक्ष्य */
         var tg='';
         if(nxt){
-          var th2='<thead><tr>'+th('थाना',' rowspan="2"')+th('<b>स्थानीय व विशेष अधिनियम कार्यवाही</b>',' colspan="3"')+th('<b>पेण्डिंग — पुलिस मुख्यालय आदेश: पेंडेंसी 10% से अधिक न हो</b>',' colspan="4"')+'</tr><tr>'+th(nm+' तक<br>'+y)+th(nxtN+' तक<br>'+(y-1))+th(nxtN+' में<br>न्यूनतम आवश्यक')+th('कुल<br>पेण्डिंग')+th('वर्ष '+(y-1)+' में<br>दर्ज')+th('10% की<br>सीमा')+th('10% तक<br>घटाने योग्य')+'</tr></thead><tbody>', tN=0,tC=0,tP=0;
-          sts.forEach(function(r){ var ps=r.pss[0], sT=cnt(SLL_TOT,[ps],y,m), sL=cnt(SLL_TOT,[ps],y-1,nxt), need=Math.max(0,sL-sT), cT=cnt(IPC_TOT,[ps],y,m), cL=cnt(IPC_TOT,[ps],y-1,nxt), room=cL-cT, pp=PA?PA.stations.filter(function(x){return x.ps===ps})[0]:null, lim=pp?Math.floor(pp.regTarget*0.10):0, red=pp?Math.max(0,pp.pend-lim):0;
+          var th2='<thead><tr>'+th('थाना',' rowspan="2"')+th('<b>स्थानीय व विशेष अधिनियम कार्यवाही</b>',' colspan="3"')+th('<b>पेण्डिंग — पुलिस मुख्यालय आदेश: पेंडेंसी 10% से अधिक न हो</b>',' colspan="4"')+'</tr><tr>'+th(m<12?nm+' तक<br>'+y:'अब तक<br>'+ty)+th(nxtN+' तक<br>'+(ty-1))+th(nxtN+' में<br>न्यूनतम आवश्यक')+th('कुल<br>पेण्डिंग')+th('वर्ष '+(ty-1)+' में<br>दर्ज')+th('10% की<br>सीमा')+th('10% तक<br>घटाने योग्य')+'</tr></thead><tbody>', tN=0,tC=0,tP=0;
+          sts.forEach(function(r){ var ps=r.pss[0], sT=m<12?cnt(SLL_TOT,[ps],y,m):0, sL=cnt(SLL_TOT,[ps],ty-1,nxt), need=Math.max(0,sL-sT), cT=m<12?cnt(IPC_TOT,[ps],y,m):0, cL=cnt(IPC_TOT,[ps],ty-1,nxt), room=cL-cT, pp=PA?PA.stations.filter(function(x){return x.ps===ps})[0]:null, lim=pp?Math.floor(pp.regTarget*0.10):0, red=pp?Math.max(0,pp.pend-lim):0;
             tN+=need; if(room>0) tC+=room; tP+=red;
             th2+='<tr>'+tdl('<b>'+r.label+'</b>')+td(sT)+td(sL)+td(need?'<b style="color:#B91C1C">'+need+' अतिरिक्त</b>':'<b style="color:#15803D">✔ पूर्ण</b>')+td(pp?pp.pend:'–')+td(pp?pp.regTarget:'–')+td(pp?'≤ '+lim:'–')+td(red?'<b style="color:#B91C1C">'+red+'</b>':'<b style="color:#15803D">✔</b>')+'</tr>'; });
           th2+='<tr>'+tdl('<b>वृत्त योग</b>')+td('',true)+td('',true)+td('<b>'+tN+'</b>',true)+td('',true)+td('',true)+td('',true)+td('<b>'+tP+'</b>',true)+'</tr>';
-          tg=H2('🎯 माह '+nxtN+' '+y+' के अंत तक लक्ष्य — वर्ष '+(y-1)+' की तुलना में','स्थानीय व विशेष अधिनियम: गत वर्ष '+nxtN+' तक की कार्यवाही की बराबरी • पेंडेंसी: पुलिस मुख्यालय के आदेशानुसार 10% से अधिक न हो (अपराध दर्ज करने की कोई सीमा निर्धारित नहीं)')+tbl(th2+'</tbody>',10);
-          var need2=SLH.map(function(h){var a=cnt(h[0],pss,y,m),b=cnt(h[0],pss,y-1,nxt);return {l:h[1],n:Math.max(0,b-a)}}).filter(function(x){return x.n>0}).sort(function(p,q){return q.n-p.n});
-          var over=CRH.slice(0,10).map(function(h){var a=cnt(h[0],pss,y,m),b=cnt(h[0],pss,y-1,nxt);return {l:h[1],n:a-b}}).filter(function(x){return x.n>0}).sort(function(p,q){return q.n-p.n});
+          tg=H2('🎯 माह '+nxtN+' '+ty+' के अंत तक लक्ष्य — वर्ष '+(ty-1)+' की तुलना में','स्थानीय व विशेष अधिनियम: गत वर्ष '+nxtN+' तक की कार्यवाही की बराबरी • पेंडेंसी: पुलिस मुख्यालय के आदेशानुसार 10% से अधिक न हो (अपराध दर्ज करने की कोई सीमा निर्धारित नहीं)')+tbl(th2+'</tbody>',10);
+          var need2=SLH.map(function(h){var a=m<12?cnt(h[0],pss,y,m):0,b=cnt(h[0],pss,ty-1,nxt);return {l:h[1],n:Math.max(0,b-a)}}).filter(function(x){return x.n>0}).sort(function(p,q){return q.n-p.n});
+          var over=CRH.slice(0,10).map(function(h){var a=m<12?cnt(h[0],pss,y,m):0,b=cnt(h[0],pss,ty-1,nxt);return {l:h[1],n:a-b}}).filter(function(x){return x.n>0}).sort(function(p,q){return q.n-p.n});
           var lines=[ '<b>वृत्त का '+nxtN+' के अंत तक लक्ष्य:</b> स्थानीय व विशेष अधिनियमों में न्यूनतम <b>'+tN+'</b> अतिरिक्त कार्यवाही (गत वर्ष के '+nxtN+' तक के स्तर की बराबरी हेतु); पेंडेंसी 10% की सीमा के भीतर लाने हेतु <b>'+tP+'</b> पेण्डिंग प्रकरणों का निस्तारण',
             need2.length?'<b style="color:#B91C1C">कार्यवाही बढ़ाने के शीर्ष:</b> '+need2.slice(0,5).map(function(x){return x.l+' (+'+x.n+')'}).join(', '):'<b style="color:#15803D">सभी SLL शीर्षों में गत वर्ष के स्तर से आगे — गति बनाए रखें</b>',
             '<b>निर्देश:</b> उपरोक्त थानों में साप्ताहिक समीक्षा कर लक्ष्य की प्रगति वृताधिकारी स्तर पर सुनिश्चित की जावे।'];
@@ -22591,7 +22593,7 @@ function dhQ4(){
           var x1='';
           if(PA&&pd){
             var r1=sts.map(function(r){return {r:r,pp:Xpp(r.pss[0])}}).filter(function(x){return x.pp}).sort(function(a,b){return b.pp.pct-a.pp.pct});
-            var t1='<thead><tr>'+th('थाना')+th('वर्ष '+(y-1)+' में<br>दर्ज')+th('कुल<br>पेण्डिंग')+th('पेंडेंसी %')+th('जिला औसत<br>से अन्तर')+th('स्थिति')+'</tr></thead><tbody>';
+            var t1='<thead><tr>'+th('थाना')+th('वर्ष '+(ty-1)+' में<br>दर्ज')+th('कुल<br>पेण्डिंग')+th('पेंडेंसी %')+th('जिला औसत<br>से अन्तर')+th('स्थिति')+'</tr></thead><tbody>';
             r1.forEach(function(x){ var d=x.pp.pct-pd.pct; t1+='<tr>'+tdl('<b>'+x.r.label+'</b>')+td(x.pp.regTarget)+td(x.pp.pend)+td(f2(x.pp.pct),false,Xcg(d>0,d<=0))+td((d>0?'+':'')+f2(d))+td(d>0?'<b style="color:#B91C1C">अधिक पेंडेंसी — प्राथमिकता</b>':'<span style="color:#15803D">जिला औसत के भीतर</span>')+'</tr>'; });
             x1='';
             var hiP=r1.filter(function(x){return x.pp.pct>10}); Xn.push(hiP.length?'<b style="color:#B91C1C">पेंडेंसी 10% (मुख्यालय आदेश) से अधिक वाले थाने:</b> '+hiP.map(function(x){return x.r.label+' ('+f2(x.pp.pct)+'%)'}).join(', '):'<b style="color:#15803D">सभी थाने 10% पेंडेंसी सीमा के भीतर</b>');
@@ -24473,19 +24475,40 @@ window.dkWarCat=function(r){
   return -1;
 };
 var base=window.renderMcrBook; if(typeof base!=='function') return;
+/* वांछित अपराधी की सभी श्रेणियाँ सांख्यिकी पोर्टल के डेटा से (फ़ाइल में मौजूद + इस डिवाइस पर अपलोड/सिंक) */
+var ST=[['STH','स्थाई वारंट'],['F299','299 सीआरपीसी (भगोड़ा)'],['PO','उद्घोषित अपराधी (PO)'],['GIR','गिरफ़्तारी वारंट'],['JMN','जमानती वारंट'],['KUR','(कुर्की) वसूली वारंट']];
+function statMap(){
+  var bin=atob(document.getElementById('wrstat-src').textContent.trim());
+  var h=new TextDecoder().decode(Uint8Array.from(bin,function(c){return c.charCodeAt(0);}));
+  var a=h.indexOf('/*BASE_START*/')+14, mp={};
+  JSON.parse(h.slice(a,h.indexOf('/*BASE_END*/',a))).forEach(function(r){ mp[r[0]+'-'+r[1]+'|'+r[2]+'|'+r[3]]=r.slice(4,9); });
+  try{ Object.assign(mp,(JSON.parse(localStorage.getItem('mob_stat_portal_v2'))||{}).recs||{}); }catch(e){}
+  return mp;
+}
+function statHtml(){
+  var mp=statMap(), rows=Object.keys(mp).map(function(k){ var x=k.split('|'), d=x[0].split('-'), v=mp[k]; return {y:+d[0],m:+d[1],c:x[1],t:x[2],recv:+v[0]||0,arr:+v[1]||0,rej:+v[2]||0,nex:+v[3]||0,pend:+v[4]||0}; });
+  if(!rows.length) return;
+  var want=typeof curY!=='undefined'?+curY:0, y=rows.some(function(r){return r.y===want})?want:Math.max.apply(null,rows.map(function(r){return r.y}));
+  rows=rows.filter(function(r){return r.y===y}).sort(function(a,b){return a.m-b.m});
+  var last=rows[rows.length-1].m, pr={};
+  rows.forEach(function(r){ var d=r.arr+r.rej+r.nex, k=r.c+'|'+r.t, q=pr[k]||(pr[k]={c:r.c,t:r.t,v:[r.pend-r.recv+d,0,0,0,0,0,0]});
+    q.v[1]+=r.recv; q.v[2]+=r.arr; q.v[3]+=r.rej; q.v[4]+=r.nex; q.v[5]+=d; q.v[6]=r.pend; });
+  function table(first,list){
+    var td=function(v,h){return '<td style="border:1px solid #94A3B8;padding:3px;text-align:center'+(h?';background:#0F2557;color:#fff;font-weight:700':'')+'">'+v+'</td>';};
+    var line=function(l,v){ var t=v[0]+v[1]; return '<tr>'+td(l)+[v[0],v[1],t,v[2],v[3],v[4],v[5],v[6],t?(v[5]*100/t).toFixed(1):'-'].map(function(x){return td(x)}).join('')+'</tr>'; };
+    var sum=[0,0,0,0,0,0,0];
+    var body=list.map(function(x){ x[1].forEach(function(n,i){sum[i]+=n}); return line(szEsc(x[0]),x[1]); }).join('');
+    return '<table style="width:100%;border-collapse:collapse;font-size:10px"><tr>'+[first,'प्रारंभिक पेंडिंग','प्राप्त','योग','गिरफ़्तारी/तामील','ख़ारिज/अन्य','अदम तामील','कुल निस्तारण','अंत पेंडिंग','निस्तारण %'].map(function(x){return td(x,true)}).join('')+'</tr>'+body+line('<b>योग</b>',sum)+'</table>';
+  }
+  function group(cat){ var g={}; Object.keys(pr).forEach(function(k){ var q=pr[k]; if(cat&&q.c!==cat) return; var n=cat?q.t:q.c; g[n]=g[n]||[0,0,0,0,0,0,0]; q.v.forEach(function(x,i){g[n][i]+=x}); }); return g; }
+  var period='जनवरी से माह '+last+' / '+y, all=group('');
+  var out=[['वांछित अपराधी — श्रेणीवार जिला सारांश',table('श्रेणी',ST.filter(function(c){return all[c[0]]}).map(function(c){return [c[1],all[c[0]]]})),period]];
+  ST.forEach(function(c){ var g=group(c[0]), k=Object.keys(g); if(k.length) out.push([c[1]+' — थानावार',table('थाना',k.map(function(t){return [t,g[t]]})),period]); });
+  return out;
+}
 window.renderMcrBook=function(){
-  var o=base.apply(this,arguments), a=document.getElementById('mcrBookArea'); if(!a||!WANTED_DATA.length) return o;
-  var by={}, tot=[], other={};
-  WANTED_DATA.forEach(function(r){
-    var i=dkWarCat(r); if(i<0){ i=CATS.length; var v=String(r.ct||r.wc||'(खाली)').slice(0,40); other[v]=(other[v]||0)+1; }
-    var k=r.s||'—'; by[k]=by[k]||[]; by[k][i]=(by[k][i]||0)+1; tot[i]=(tot[i]||0)+1;
-  });
-  var cell=function(v,h){return '<td style="border:1px solid #94A3B8;padding:4px;text-align:center'+(h?';background:#0F2557;color:#fff;font-weight:700':'')+'">'+v+'</td>'};
-  var row=function(l,v){ var s=0,h=''; for(var i=0;i<=CATS.length;i++){ s+=v[i]||0; h+=cell(v[i]||0); } return '<tr>'+cell(l)+h+cell('<b>'+s+'</b>')+'</tr>'; };
-  var t='<table style="width:100%;border-collapse:collapse;font-size:10px"><tr>'+['थाना'].concat(CATS.map(function(c){return c[0]}),['अन्य','योग']).map(function(x){return cell(x,true)}).join('')+'</tr>'+Object.keys(by).sort().map(function(k){return row(szEsc(k),by[k])}).join('')+row('<b>कुल योग</b>',tot)+'</table>';
-  var ok=Object.keys(other).sort(function(x,y){return other[y]-other[x]}).slice(0,10);
-  if(ok.length) t+='<div style="font-size:9px;margin-top:4px">"अन्य" में आए प्रकार: '+ok.map(function(k){return szEsc(k)+' ('+other[k]+')'}).join(' · ')+'</div>';
-  a.insertAdjacentHTML('beforeend',mcrBookSection('वांछित अपराधी — श्रेणीवार सारांश',t,'वर्तमान स्थिति'));
+  var o=base.apply(this,arguments), a=document.getElementById('mcrBookArea'); if(!a) return o;
+  try{ (statHtml()||[]).forEach(function(x){ a.insertAdjacentHTML('beforeend',mcrBookSection(x[0],x[1],x[2])); }); }catch(e){ console.error(e); toast('⚠️ वांछित अपराधी सांख्यिकी MCR में नहीं जुड़ सकी'); }
   return o;
 };
 })();
@@ -26473,20 +26496,32 @@ $('mrSync').onclick=async function(){ try{ Object.assign(store,(await server({mr
   function title(){ head.innerHTML='<div style="font-size:19px;font-weight:bold;color:#8B1A1A">कार्यालय पुलिस अधीक्षक, डीडवाना-कुचामन</div><div style="font-size:15px;color:#1F2D4D">🌅 मॉर्निंग रिपोर्ट '+date()+'</div>'; }
   new MutationObserver(title).observe(out,{childList:true}); title();
   function body(){ var c=out.cloneNode(true); c.querySelectorAll('input,select,button,label').forEach(function(n){ n.remove(); }); c.querySelectorAll('td').forEach(function(t){ t.innerHTML=t.innerHTML.replace(/\n/g,'<br>'); }); return '<div class="mro">'+c.innerHTML+'</div>'; }
-  function page(){ return '<!DOCTYPE html><html><head><meta charset="utf-8"><title>Morning_Report_'+date()+'</title><style>@page Section1{size:842pt 595pt;mso-page-orientation:landscape;margin:28pt}div.Section1{page:Section1}@page{size:A4 landscape;margin:8mm}*{-webkit-print-color-adjust:exact;print-color-adjust:exact}body{font-family:Mangal,"Noto Sans Devanagari",sans-serif;color:#111;background:#fff}'+CSS+'.mro table{width:100%;font-size:8px}.mro th,.mro td{padding:2px 3px;overflow-wrap:anywhere}thead{display:table-header-group}tr{break-inside:avoid}</style></head><body><div class="Section1">'+head.innerHTML+(window.mrStamp?window.mrStamp():'')+body()+'</div></body></html>'; }
+  function page(){ return '<!DOCTYPE html><html><head><meta charset="utf-8"><title>Morning_Report_'+date()+'</title><style>@page Section1{size:842pt 595pt;mso-page-orientation:landscape;margin:28pt}div.Section1{page:Section1}@page{size:A4 landscape;margin:8mm}*{-webkit-print-color-adjust:exact;print-color-adjust:exact}body{font-family:Mangal,"Noto Sans Devanagari",sans-serif;color:#111;background:#fff}'+CSS+'.mro h3{background:#1F2D4D;border-left:6px solid #E8A33D}.mro th{background:#0E1B33;color:#fff}.mro tr:nth-child(even) td{background:#f2f5fc}.mrb{width:100%;border-collapse:collapse}.mrb td{background:#0E1B33;color:#fff;text-align:center;padding:10px;border-bottom:5px solid #E8A33D}.mrf{margin-top:12px;border-top:2px solid #0E1B33;padding-top:5px;text-align:center;font-size:8px;color:#5b6b85}'
+      +'.mro table{width:100%;font-size:8px}.mro th,.mro td{padding:2px 3px;overflow-wrap:anywhere}thead{display:table-header-group}tr{break-inside:avoid}</style></head><body><div class="Section1"><table class="mrb"><tr><td><div style="font-size:18px;font-weight:bold">कार्यालय पुलिस अधीक्षक, डीडवाना-कुचामन</div><div style="font-size:13px;color:#FBD38D">मॉर्निंग रिपोर्ट '+date()+'</div></td></tr></table>'+(window.mrStamp?window.mrStamp():'')+body()+'<div class="mrf">सांख्यिकी शाखा, पुलिस अधीक्षक कार्यालय, डीडवाना-कुचामन — केवल पुलिस उपयोग हेतु</div></div></body></html>'; }
   function save(blob,name){ var a=document.createElement('a'); a.href=URL.createObjectURL(blob); a.download=name; a.click(); }
   async function xlsx(){
-    if(!window.XLSX) await new Promise(function(r,j){ var s=document.createElement('script'); s.src='https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js'; s.onload=r; s.onerror=j; document.head.appendChild(s); });
-    var wb=XLSX.utils.book_new();
+    /* रंगीन सारणी हेतु xlsx-js-style; पोर्टल की मूल XLSX लाइब्रेरी वापस रख देते हैं */
+    if(!window.XLSXStyle){ var keep=window.XLSX;
+      try{ await new Promise(function(r,j){ var s=document.createElement('script'); s.src='https://cdn.jsdelivr.net/npm/xlsx-js-style@1.2.0/dist/xlsx.bundle.js'; s.onload=r; s.onerror=j; document.head.appendChild(s); }); window.XLSXStyle=window.XLSX; }catch(e){}
+      if(keep) window.XLSX=keep; }
+    var X=window.XLSXStyle||window.XLSX; if(!X){ alert('Excel लाइब्रेरी लोड नहीं हुई, इंटरनेट जाँचें'); return; }
+    var bd={style:'thin',color:{rgb:'B8C0D4'}}, border={top:bd,bottom:bd,left:bd,right:bd};
+    function style(ws){ var R=X.utils.decode_range(ws['!ref']);
+      for(var r=0;r<=R.e.r;r++) for(var c=0;c<=R.e.c;c++){ var a=X.utils.encode_cell({r:r,c:c}), x=ws[a]||(ws[a]={t:'s',v:''});
+        x.s=r===0?{font:{bold:true,sz:14,color:{rgb:'FFFFFF'}},fill:{fgColor:{rgb:'8B1A1A'}},alignment:{horizontal:'center',vertical:'center'}}
+          :r===1?{font:{bold:true,color:{rgb:'FFFFFF'}},fill:{fgColor:{rgb:'1F2D4D'}},border:border,alignment:{wrapText:true,vertical:'center',horizontal:'center'}}
+          :{border:border,fill:{fgColor:{rgb:r%2?'EEF1F8':'FFFFFF'}},alignment:{wrapText:true,vertical:'top'}}; }
+      ws['!merges']=[{s:{r:0,c:0},e:{r:0,c:R.e.c}}]; }
+    var wb=X.utils.book_new();
     out.querySelectorAll('table').forEach(function(t,i){
       var aoa=Array.from(t.rows).map(function(r){ return Array.from(r.cells).map(function(c){ return c.textContent; }); });
       var h=t.parentNode.previousElementSibling; while(h&&h.tagName!=='H3') h=h.previousElementSibling;
       var nm=((i+1)+' '+(h?h.textContent:'सारणी')).replace(/\(.*$/,'').replace(/[\\\/?*\[\]:]/g,' ').slice(0,31);
-      var ws=XLSX.utils.aoa_to_sheet([['मॉर्निंग रिपोर्ट '+date()]].concat(aoa));
-      ws['!cols']=aoa[0].map(function(){ return {wch:22}; });
-      XLSX.utils.book_append_sheet(wb,ws,nm);
+      var ws=X.utils.aoa_to_sheet([['मॉर्निंग रिपोर्ट '+date()]].concat(aoa));
+      style(ws); ws['!cols']=aoa[0].map(function(){ return {wch:22}; });
+      X.utils.book_append_sheet(wb,ws,nm);
     });
-    XLSX.writeFile(wb,'Morning_Report_'+date()+'.xlsx');
+    X.writeFile(wb,'Morning_Report_'+date()+'.xlsx');
   }
   bar.onclick=async function(e){
     var x=e.target.getAttribute('data-x'); if(!x) return;
@@ -26608,6 +26643,46 @@ body.mk-link .topbar,body.mk-link #nav,body.mk-link [onclick*="ShareWhatsapp"],b
     el('mk-gate-ok').onclick=function(){ var t=el('mk-gate-th').value; if(!t){ alert('पहले थाना चुनें'); return; } lock(t); g.remove(); };
   }
   if(document.readyState==='complete') init(); else window.addEventListener('load',init);
+})();
+</script>
+<script>
+/* MCR जाँच: SAS के जो शीर्ष-नाम किसी तालिका से नहीं मिलते, स्क्रीन पर चेतावनी (प्रिंट में नहीं) */
+(function(){
+  var base=window.renderMcrBook; if(typeof base!=='function') return;
+  window.renderMcrBook=function(){
+    var o=base.apply(this,arguments), a=document.getElementById('mcrBookArea'), old=document.getElementById('mcrHeadCheck');
+    if(old) old.remove();
+    if(!a||typeof dbRecords==='undefined'||!dbRecords.length) return o;
+    var cols=[['ipc','IPC/BNS',typeof IPC_CATS!=='undefined'&&IPC_CATS],['sll','SLL',typeof SLL_CATS!=='undefined'&&SLL_CATS],['wa','महिला अत्याचार',typeof WA_CATS!=='undefined'&&WA_CATS],['scst','SC/ST',typeof SCST_CATS!=='undefined'&&SCST_CATS],['pocso','POCSO',typeof POCSO_CATS!=='undefined'&&POCSO_CATS],['rape','दुष्कर्म',typeof RAPE_CATS!=='undefined'&&RAPE_CATS]];
+    var lines=[];
+    cols.forEach(function(c){ if(!c[2]) return; var miss={};
+      dbRecords.forEach(function(r){ var v=r[c[0]]; if(v&&c[2].indexOf(v)<0) miss[v]=(miss[v]||0)+1; });
+      var k=Object.keys(miss); if(k.length) lines.push('<li><b>'+c[1]+':</b> '+k.map(function(v){return szEsc(v)+' ('+miss[v]+')'}).join(', ')+'</li>'); });
+    a.insertAdjacentHTML('beforebegin','<div id="mcrHeadCheck" style="margin:8px 0;padding:10px;border-radius:8px;border:1px solid '+(lines.length?'#DC2626':'#059669')+'">'+(lines.length?'⚠️ ये शीर्ष MCR की तालिकाओं में नहीं गिने गए (सभी वर्षों के प्रकरण):<ul>'+lines.join('')+'</ul>':'✅ SAS के सभी शीर्ष-नाम MCR की सूची से मिल गए')+'</div>');
+    return o;
+  };
+})();
+</script>
+<script>
+/* प्रिंट/PDF से पहले हर MCR पृष्ठ को A4 (794×1123) पर नापकर समीक्षा नोट सहित पूरा समाएँ */
+(function(){
+  var base=window.mcrCleanHTML; if(typeof base!=='function') return;
+  window.mcrCleanHTML=function(){
+    var h=document.createElement('div'); h.style.cssText='position:absolute;left:-10000px;top:0;width:794px';
+    h.innerHTML=base(); document.body.appendChild(h);
+    Array.prototype.forEach.call(h.querySelectorAll('.mcr-book-page'),function(pg){
+      var box=pg.querySelector('.mcr-fitbox')||pg.querySelector('.mcr-book-section-body'); if(!box) return;
+      var fit=box.querySelector('.mcr-fit');
+      if(!fit){ fit=document.createElement('div'); fit.className='mcr-fit'; while(box.firstChild) fit.appendChild(box.firstChild); box.appendChild(fit); }
+      pg.style.width='794px'; pg.style.maxWidth='none';
+      box.style.height=''; box.style.overflow=''; fit.style.transform=''; fit.style.width=''; fit.style.zoom=''; fit.style.display='flow-root';
+      var foot=pg.querySelector('.mcr-book-section-foot'), reserve=foot?foot.offsetHeight+24+56:52;
+      var avail=1123-(box.getBoundingClientRect().top-pg.getBoundingClientRect().top)-reserve-8, k=1;
+      for(var i=0;i<8 && fit.offsetHeight*k>avail;i++){ k=Math.max(0.5,Math.min(k*0.97,avail/fit.offsetHeight)); fit.style.width=(100/k)+'%'; }
+      if(k<1){ fit.style.transformOrigin='top left'; fit.style.transform='scale('+k+')'; box.style.height=Math.ceil(fit.offsetHeight*k)+'px'; box.style.overflow='hidden'; }
+    });
+    var out=h.innerHTML; h.remove(); return out;
+  };
 })();
 </script>
 </body>
