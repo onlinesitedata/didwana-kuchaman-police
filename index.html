@@ -1328,6 +1328,20 @@ html[data-theme="dark"] .us-bar{background:#2C3444}
 </style>
 </head>
 <body>
+<style>
+#mk-gate,#mk-splash{position:fixed;inset:0;z-index:99990;display:flex;align-items:center;justify-content:center;padding:16px;background:linear-gradient(160deg,#0E1B33,#3b1030)!important;color:#fff;text-align:center;font-family:Hind,'Noto Sans Devanagari',sans-serif}
+#mk-gate>div{border-top:6px solid #E8A33D;border-radius:20px!important;box-shadow:0 24px 60px rgba(0,0,0,.45)}
+#mk-gate .mk-top{font-size:44px} #mk-gate small{color:#64748B}
+#mk-gate select{border:2px solid #C7D2FE;border-radius:12px} #mk-gate button{background:#B91C1C;color:#fff;border:0;border-radius:999px;font-weight:700}
+#mk-bar{position:fixed;left:0;right:0;bottom:0;z-index:900;background:#0E1B33;color:#fff;display:flex;gap:8px;align-items:center;justify-content:center;flex-wrap:wrap;padding:10px calc(8px) calc(10px + env(safe-area-inset-bottom,0px))}
+#mk-bar button{border:0;border-radius:999px;padding:9px 16px;font-weight:700;background:#E8A33D;color:#111}
+body.mk-link #malkhana{padding-bottom:110px}
+</style>
+<script>
+/* लिंक खुलते ही तुरंत स्वागत-पर्दा, ताकि भारी फ़ाइल लोड होते समय पेज अटका न लगे */
+if(/[?&]openpg=malkhana(&|$)/.test(location.search)) document.body.insertAdjacentHTML('afterbegin','<div id="mk-splash"><div><div style="font-size:44px">🗄️</div><h3>मालखाना पेज खुल रहा है…</h3></div></div>');
+</script>
+
 <noscript><div style="padding:16px;margin:12px;background:#FEF3C7;color:#7C2D12;border-radius:12px;font-weight:600">⚠️ यह पोर्टल चलाने के लिए ब्राउज़र में JavaScript चालू होना ज़रूरी है।</div></noscript>
 <a class="dk-skip" href="#main-content" onclick="var m=document.querySelector('.pg.on,.pg.active,.pg:not([style*=none])');if(m&&!m.id)m.id='main-content'">मुख्य सामग्री पर जाएँ</a>
 
@@ -26625,12 +26639,13 @@ body.mk-link .topbar,body.mk-link #nav,body.mk-link [onclick*="ShareWhatsapp"],b
     window.go=function(id){ if(id!=='malkhana'&&document.querySelector('#nav [data-pg="'+id+'"]')) id='malkhana'; return baseGo.apply(this,[id].concat([].slice.call(arguments,1))); };
     go('malkhana');
     var g=document.createElement('div'); g.id='mk-gate';
-    g.innerHTML='<div><h3>🗄️ मालखाना मासिक सूचना</h3>'+(fixed?'<p><b>माह: '+MONTHS[m-1]+' '+y+'</b></p>':'')+'<select id="mk-gate-th"><option value="">— अपना थाना चुनें —</option></select><button type="button" id="mk-gate-ok">आगे बढ़ें</button></div>';
+    var sp=el('mk-splash'); if(sp) sp.remove();
+    g.innerHTML='<div><div class="mk-top">🗄️</div><h3>मालखाना मासिक सूचना</h3><small>जिला डीडवाना-कुचामन पुलिस</small>'+(fixed?'<p><b>माह: '+MONTHS[m-1]+' '+y+'</b></p>':'')+'<select id="mk-gate-th"><option value="">— अपना थाना चुनें —</option></select><button type="button" id="mk-gate-ok">आगे बढ़ें</button></div>';
     document.body.appendChild(g);
     THANAS.forEach(function(t){ el('mk-gate-th').add(new Option(t,t)); });
     el('mk-gate-ok').onclick=function(){ var t=el('mk-gate-th').value; if(!t){ alert('पहले थाना चुनें'); return; } lock(t); g.remove(); };
   }
-  if(document.readyState==='complete') init(); else window.addEventListener('load',init);
+  if(document.readyState==='loading') document.addEventListener('DOMContentLoaded',init); else init();
 })();
 </script>
 <script>
@@ -26745,7 +26760,7 @@ body.mk-link .topbar,body.mk-link #nav,body.mk-link [onclick*="ShareWhatsapp"],b
       Array.prototype.slice.call(src,0,4).forEach(function(x){ box.appendChild(x.cloneNode(true)); });
       b.parentNode.insertAdjacentElement('afterend',box); return o;
     };
-    var ok=el('mk-gate-ok'); if(ok){ var go0=ok.onclick; ok.onclick=function(){ go0.apply(this,arguments); if(!el('mk-gate')) openMalkhanaEntry('item_wise_annual'); }; }
+    
   }
   if(document.readyState==='complete') init(); else window.addEventListener('load',init);
 })();
@@ -26791,6 +26806,24 @@ body.mk-link .topbar,body.mk-link #nav,body.mk-link [onclick*="ShareWhatsapp"],b
     if(reg) reg.parentNode.insertAdjacentHTML('beforeend',btn('sm','🖨 रजिस्टर प्रिंट (लैंडस्केप)',"mkBundle('print','item_wise_annual')")+btn('sm','📝 रजिस्टर Word',"mkBundle('doc','item_wise_annual')"));
   }
   if(document.readyState==='complete') init(); else window.addEventListener('load',init);
+})();
+</script>
+<script>
+/* थाना लिंक: भरे प्रारूपों की गिनती व सभी प्रारूप डाउनलोड पट्टी */
+(function(){
+  if(!/[?&]openpg=malkhana(&|$)/.test(location.search)) return;
+  var bar=document.createElement('div'); bar.id='mk-bar'; bar.style.display='none';
+  bar.innerHTML='<b id="mk-count"></b><button type="button" onclick="mkBundle(\'print\')">🖨 सभी प्रारूप PDF</button><button type="button" onclick="mkBundle(\'doc\')">📝 सभी प्रारूप Word</button>';
+  document.body.appendChild(bar);
+  var sh=document.querySelector('#malkhana [onclick^="branchCopyShareLink"]'); if(sh) sh.closest('.pcard').style.display='none';
+  setInterval(function(){
+    var t=document.getElementById('mk-thana').value, y=+document.getElementById('mk-year').value, m=+document.getElementById('mk-month').value;
+    if(document.getElementById('mk-gate')||!t||!y||!m){ bar.style.display='none'; return; }
+    var k=Object.keys(MALKHANA_FORMATS).filter(function(x){ return x!=='vehicle_thana'&&x!=='vehicle_gic'; });
+    var n=k.filter(function(x){ return loadData(sk('mk',x,t,y,m)); }).length;
+    document.getElementById('mk-count').textContent=(n===k.length?'✅ सभी ':'')+n+' / '+k.length+' प्रारूप भरे';
+    bar.style.display='flex';
+  },1500);
 })();
 </script>
 </body>
