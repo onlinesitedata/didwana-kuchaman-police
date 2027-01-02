@@ -24207,11 +24207,11 @@ function vhInp(id,v){ return '<td><input id="'+id+'" type="number" min="0" step=
 function vhOpen(){
   var c=vhCtx(); if(!c) return;
   var t=c.thana,y=c.year,m=c.month, vt=vhVt(t,y,m,0), g=vhGet('vehicle_gic',t,y,m)||{}, x=vhX(t,y,m), gc=vhGic(t,y,m,0);
-  var h='<h3>'+t+' — '+c.monthName+' '+y+'</h3><div style="overflow:auto"><table class="data-tbl"><thead><tr><th>श्रेणी</th><th>पूर्व शेष</th><th>इस माह जब्त</th><th>निस्तारित</th></tr></thead><tbody>'+
+  var h='<h3>'+t+' — '+c.monthName+' '+y+'</h3><div style="overflow:auto"><table class="data-tbl"><thead><tr><th>श्रेणी</th><th>माह के प्रारम्भ में शेष</th><th>इस माह जब्त</th><th>माह में निस्तारित</th></tr></thead><tbody>'+
     VH_CATS.map(function(k){ var o=vt[k[0]]; return '<tr><td>'+k[1]+'</td>'+vhInp('vh_o_'+k[0],o.open)+vhInp('vh_r_'+k[0],o.recv||'')+vhInp('vh_d_'+k[0],o.disp||'')+'</tr>'; }).join('')+
     '</tbody></table></div><div style="overflow:auto"><table class="data-tbl"><thead><tr><th>निस्तारण किसने किया</th>'+VH_W.map(function(w){return '<th>'+w[1]+'</th>';}).join('')+'</tr></thead><tbody>'+
     VH_D.map(function(r){ return '<tr><td>'+r[1]+'</td>'+VH_W.map(function(w){ return vhInp('vh_'+r[0]+'_'+w[0],(g[r[0]]||{})[w[0]]); }).join('')+'</tr>'; }).join('')+
-    '</tbody></table></div><div style="overflow:auto"><table class="data-tbl"><thead><tr><th>GIC: गत माह तक निस्तारण योग्य</th><th>कमेटी द्वारा निस्तारण योग्य</th><th>पैण्डिंग प्रार्थना पत्र</th></tr></thead><tbody><tr>'+vhInp('vh_c1',gc[1])+vhInp('vh_c4',x.c4)+vhInp('vh_c11',x.c11)+'</tr></tbody></table></div><p><button class="btn-fill sm" onclick="vhSave()">💾 एक बार सहेजें — सभी प्रारूप भरें</button></p>';
+    '</tbody></table></div><div style="overflow:auto"><table class="data-tbl"><thead><tr><th>GIC: गत माह तक निस्तारण योग्य</th><th>इस माह जब्त</th><th>योग</th><th>कमेटी द्वारा निस्तारण योग्य</th><th>न्यायालय द्वारा निस्तारण योग्य</th><th>न्यायालय में निस्तारण हेतु पैण्डिंग प्रार्थना पत्र</th></tr></thead><tbody><tr>'+vhInp('vh_c1',gc[1])+vhInp('vh_gr','')+vhInp('vh_gt','')+vhInp('vh_c4',x.c4)+vhInp('vh_court','')+vhInp('vh_c11',x.c11)+'</tr></tbody></table></div><p><button class="btn-fill sm" onclick="vhSave()">💾 एक बार सहेजें — सभी प्रारूप भरें</button></p>';
   document.getElementById('vhHost').innerHTML=h;
 }
 function vhSave(){
@@ -24227,6 +24227,7 @@ function vhSave(){
   var c3=vhN(G.extra.c1)+vhN(V.is_mah.anya)+vhN(V.is_mah.sec38), done=0;
   VH_D.forEach(function(r){ ['dupahiya','chaupahiya','bade'].forEach(function(w){ done+=vhN(G[r[0]][w]); }); });
   if(vhN(G.extra.c4)>c3) bad.push('GIC: कमेटी योग्य वाहन, कुल निस्तारण योग्य से अधिक'); if(done>c3) bad.push('GIC: निस्तारण, कुल निस्तारण योग्य से अधिक');
+var need=vhN(V.nistarit.anya)+vhN(V.nistarit.sec38); if(done!==need) bad.push('"निस्तारण किसने किया" का योग ('+done+') = अन्य मुकदमे + धारा 38 का "माह में निस्तारित" ('+need+') होना चाहिए');
   if(bad.length){ alert('कृपया सुधारें:\n'+bad.join('\n')); return; }
   saveData('dk_vhx_'+t+'_'+y+'_'+m,G.extra);
   [['vehicle_thana',V],['vehicle_gic',G]].forEach(function(p){
@@ -26882,6 +26883,36 @@ body.mk-link .topbar,body.mk-link #nav,body.mk-link [onclick*="ShareWhatsapp"],b
     if(arguments[0]===0){ var h=document.getElementById('vhHost'); if(h) h.insertAdjacentHTML('beforeend',window.GIC_NOTE); }
     return o;
   };
+})();
+</script>
+<script>
+/* GIC स्वतः खाने, केवल अंक, व सारांश बनाम मद-वार शेष की जाँच */
+(function(){
+  function el(i){ return document.getElementById(i); }
+  function n(v){ return +v||0; }
+  function auto(){
+    var c1=el('vh_c1'), ct=el('vh_court'); if(!c1||!ct||!el('vh_o_anya')) return;
+    c1.value=n(el('vh_o_anya').value)+n(el('vh_o_sec38').value);
+    var gr=el('vh_gr'), gt=el('vh_gt'); gr.value=n(el('vh_r_anya').value)+n(el('vh_r_sec38').value); gt.value=n(c1.value)+n(gr.value);
+    ct.value=n(gt.value)-n(el('vh_c4').value); /* रिपोर्ट के (3-4) कॉलम जैसा */
+    [c1,gr,gt,ct].forEach(function(x){ x.readOnly=true; x.style.background='#DCFCE7'; });
+  }
+  var open0=window.vhOpen; if(open0) window.vhOpen=function(){ var o=open0.apply(this,arguments); auto(); return o; };
+  document.addEventListener('input',function(e){ if(/^vh_/.test(e.target.id||'')) auto(); });
+  /* सभी मालखाना खानों में केवल अंक */
+  function num(t){ return t&&t.tagName==='INPUT'&&/^(mk_|vh_)/.test(t.id||''); }
+  document.addEventListener('beforeinput',function(e){ var t=e.target; if(!num(t)||!e.data) return; var ok=/_keemat$/.test(t.id)?/^[0-9.]+$/:/^[0-9]+$/; if(!ok.test(e.data)){ e.preventDefault(); toast('⚠️ केवल अंक भरें'); } },true);
+  function check(){
+    var t=el('mk-thana').value, y=+el('mk-year').value, m=+el('mk-month').value; if(!t||!y||!m) return;
+    var a=loadData(sk('mk','malkhana_summary',t,y,m)), b=loadData(sk('mk','item_wise_annual',t,y,m)); if(!a||!b||!a.data||!b.data) return;
+    var r=a.data.data||{}, x=n(r.start_pending)+n(r.received)-n(r.disposed), d=b.data, z=0;
+    MALKHANA_FORMATS.item_wise_annual.cols.forEach(function(c){ z+=n((d.start_pending||{})[c.k])+n((d.received||{})[c.k])-n((d.disposed||{})[c.k]); });
+    if(x!==z) alert('⚠️ थाना '+t+': गलत सूचना (डेटा सेव हो गया है)\n\nमासिक सारांश का "माह के अंत में शेष" = '+x+'\nमद-वार वार्षिक सूचना की "शेष" पंक्ति का योग = '+z+'\nअंतर = '+Math.abs(x-z)+'\n\nदोनों बराबर होने चाहिए, कृपया सुधारें।');
+  }
+  document.addEventListener('click',function(e){
+    var b=e.target.closest&&e.target.closest('button'); if(!b||!b.closest('#entry-overlay')) return;
+    if(/save/i.test(b.getAttribute('onclick')||'')||/सेव|सहेज/.test(b.textContent)) setTimeout(check,600);
+  },true);
 })();
 </script>
 </body>
