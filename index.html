@@ -26864,17 +26864,16 @@ body.mk-link .topbar,body.mk-link #nav,body.mk-link [onclick*="ShareWhatsapp"],b
   window.GIC_NOTE='<div class="gic-note" style="border-left:5px solid #E8A33D;background:#FFF7E6;color:#111;padding:8px 10px;margin:8px 0;font-size:13px"><b>नोट:</b> जिला निस्तारण कमेटी द्वारा निस्तारण — उदाहरण के तौर पर <b>आबकारी अधिनियम</b> एवं <b>38 पुलिस एक्ट</b> में जब्त वाहन।</div>';
   if(typeof open0==='function') window.vhOpen=function(){
     var o=open0.apply(this,arguments), h=document.getElementById('vhHost'), c1=document.getElementById('vh_c1');
-    if(!h||!c1||h.querySelector('details')) return o;
+    if(!h||!c1||h.querySelector('.vh-all')) return o;
     var tables=h.querySelectorAll('table'); if(tables.length<3) return o;
     var all=tables[0].parentNode, who=tables[1].parentNode, gic=tables[2].parentNode, title=h.querySelector('h3');
     var note=document.createElement('div');
     note.style.cssText='border:2px solid #DC2626;background:#FEF2F2;color:#111;border-radius:10px;padding:10px;margin:8px 0';
     note.innerHTML='<b>जनरल इंश्योरेंस के प्रकरणों में वाहनों के निस्तारण सूचना</b><br>'+MARK+'<br><b style="color:#B91C1C">⚠️ नीचे सभी वाहनों की संख्या न भरें, केवल जनरल इंश्योरेंस प्रकरणों के वाहन भरें।</b>';
-    var d=document.createElement('details'); d.style.cssText='margin:12px 0;border:1px solid #CBD5E1;border-radius:10px;padding:8px';
-    d.innerHTML='<summary style="font-weight:700;cursor:pointer">प्रपत्र-अ, ब, स की प्रविष्टि (सभी जब्त वाहन) — खोलने के लिए दबाएँ</summary><p style="font-size:12px">जनरल इंश्योरेंस के "आलौच्य माह में जब्तशुदा वाहन" में <b>अन्य मुकदमे</b> व <b>धारा 38</b> की "इस माह जब्त" संख्या जुड़ती है।</p>';
+    var d=document.createElement('div'); d.className='vh-all'; d.style.cssText='margin:12px 0;border:1px solid #CBD5E1;border-radius:10px;padding:8px';
+    d.innerHTML='<b>प्रपत्र-अ, ब, स की प्रविष्टि (सभी जब्त वाहन)</b><p style="font-size:12px">जनरल इंश्योरेंस के "आलौच्य माह में जब्तशुदा वाहन" में <b>अन्य मुकदमे</b> व <b>धारा 38</b> की "इस माह जब्त" संख्या जुड़ती है।</p>';
     d.appendChild(all);
-    title.insertAdjacentElement('afterend',note); note.insertAdjacentElement('afterend',gic); gic.insertAdjacentElement('afterend',who); who.insertAdjacentElement('afterend',d);
-    who.insertAdjacentHTML('afterend',window.GIC_NOTE);
+    title.insertAdjacentElement('afterend',d); d.insertAdjacentElement('afterend',note); note.insertAdjacentElement('afterend',gic); gic.insertAdjacentElement('afterend',who);     who.insertAdjacentHTML('afterend',window.GIC_NOTE);
     return o;
   };
   if(typeof show0==='function') window.vhShow=function(){
